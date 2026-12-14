@@ -138,15 +138,8 @@ CONFIG_DUMP=${SAVE_DIR}/${RECIPE}.yaml
 CKPT_AND_LOGGING_CONFIG=(
     checkpoint.pretrained_checkpoint=${LOCAL_CORE_PATH}/iter_0000000
     checkpoint.load=${SAVE_DIR}/ckpt
-    checkpoint.load_optim=false
-    checkpoint.load_rng=false
     checkpoint.save=${SAVE_DIR}/ckpt
-    checkpoint.save_optim=false
-    checkpoint.save_rng=false
     checkpoint.save_interval=100
-    logger.log_interval=1
-    logger.logging_level=40
-    logger.log_throughput=true
     logger.tensorboard_dir=${SAVE_DIR}/tb_logs
     logger.save_config_filepath=${CONFIG_DUMP}
 )

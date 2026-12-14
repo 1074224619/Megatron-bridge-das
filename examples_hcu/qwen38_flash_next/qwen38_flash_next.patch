@@ -53,10 +53,10 @@ index 0000000000000000000000000000000000000000..e7d136f5296f95a601ee5b7ea641d5e6
 +]
 diff --git a/src/megatron/bridge/recipes/qwen/bw1000/qwen38_flash_next.py b/src/megatron/bridge/recipes/qwen/bw1000/qwen38_flash_next.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..8495acd804bc169c8be19716ee1e20349f8bfe81
+index 0000000000000000000000000000000000000000..c18adb76624cbf73cd71420a34f67ca198ec67ac
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/qwen/bw1000/qwen38_flash_next.py
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,68 @@
 +# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
 +# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 +# Modified by Hygon Information Technology Co., Ltd., 2026.
@@ -85,9 +85,36 @@ index 0000000000000000000000000000000000000000..8495acd804bc169c8be19716ee1e2034
 +def qwen38_flash_next_text_frozen_ngram_pretrain_32gpu_bw1000_bf16_muon_test_config() -> ConfigContainer:
 +    """Return the BW1000 32-GPU text-only pretraining test configuration."""
 +    cfg = qwen38_flash_next_text_frozen_ngram_pretrain_32gpu_gb200_bf16_muon_config()
++
++    # =========================== checkpoint config ===========================
++    cfg.checkpoint.load_optim = False
++    cfg.checkpoint.load_rng = False
++    cfg.checkpoint.save_optim = False
++    cfg.checkpoint.save_rng = False
++    # =========================== checkpoint config ===========================
++
++    # =========================== logger config ===========================
++    cfg.logger.log_interval = 1
++    cfg.logger.log_throughput = True
++    cfg.logger.logging_level = 40
++    # =========================== logger config ===========================
++
++    # =========================== model config ===========================
++    cfg.model.cross_entropy_fusion_impl = "te"
++    cfg.model.cross_entropy_loss_fusion = True
++    cfg.model.moe_flex_dispatcher_backend = "deepep"
++    cfg.model.moe_flex_dispatcher_num_sms = 24
++    cfg.model.moe_permute_fusion = True
++    cfg.model.moe_router_fusion = True
++    cfg.model.moe_token_dispatcher_type = "flex"
++    # =========================== model config ===========================
++
++    # =========================== test config ===========================
 +    cfg.model.num_layers = 8
 +    cfg.model.linear_attention_freq = cfg.model.linear_attention_freq[: cfg.model.num_layers]
 +    cfg.model.hybrid_layer_pattern = None
++    # =========================== test config ===========================
++
 +    cfg.env_vars = {
 +        **cfg.env_vars,
 +        "NVTE_USE_HIPBLASLT_GROUPEDGEMM": 1,
@@ -127,10 +154,10 @@ index 0000000000000000000000000000000000000000..1f5fd0da56cb4ecacee237091a77f3fc
 +__all__ = ["qwen38_flash_next_text_frozen_ngram_pretrain_16gpu_bw1300_bf16_muon_test_config"]
 diff --git a/src/megatron/bridge/recipes/qwen/bw1300/qwen38_flash_next.py b/src/megatron/bridge/recipes/qwen/bw1300/qwen38_flash_next.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..ca0b8a656d063288b94a73e9d99cd31ed7545b50
+index 0000000000000000000000000000000000000000..9efb0c73201515725f170caa9389944b2b0b88a2
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/qwen/bw1300/qwen38_flash_next.py
-@@ -0,0 +1,36 @@
+@@ -0,0 +1,37 @@
 +# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
 +# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 +# Modified by Hygon Information Technology Co., Ltd., 2026.
@@ -159,6 +186,7 @@ index 0000000000000000000000000000000000000000..ca0b8a656d063288b94a73e9d99cd31e
 +def qwen38_flash_next_text_frozen_ngram_pretrain_16gpu_bw1300_bf16_muon_test_config() -> ConfigContainer:
 +    """Return the BW1300 16-GPU frozen n-gram pretraining test configuration."""
 +    cfg = qwen38_flash_next_text_frozen_ngram_pretrain_32gpu_bw1000_bf16_muon_test_config()
++
 +    cfg.env_vars = {
 +        **cfg.env_vars,
 +        "DEEP_EP_NORMAL_MNVL": 1,
@@ -217,10 +245,10 @@ index 0000000000000000000000000000000000000000..c962992da0adcc16c4bc9fcbb10e0257
 +]
 diff --git a/src/megatron/bridge/recipes/qwen_vl/bw1000/qwen38_flash_next.py b/src/megatron/bridge/recipes/qwen_vl/bw1000/qwen38_flash_next.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..8ce5ccf5d2d55d4670adb0d6ace532dd468961b8
+index 0000000000000000000000000000000000000000..47e4ef7389442dc86080e8db9e7e914de1cf2392
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/qwen_vl/bw1000/qwen38_flash_next.py
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,68 @@
 +# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
 +# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 +# Modified by Hygon Information Technology Co., Ltd., 2026.
@@ -249,9 +277,36 @@ index 0000000000000000000000000000000000000000..8ce5ccf5d2d55d4670adb0d6ace532dd
 +def qwen38_flash_next_sft_32gpu_bw1000_bf16_test_config() -> ConfigContainer:
 +    """Return the BW1000 32-GPU test entry point for Qwen3.8 Flash Next."""
 +    cfg = qwen38_flash_next_sft_64gpu_gb200_bf16_config()
++
++    # =========================== checkpoint config ===========================
++    cfg.checkpoint.load_optim = False
++    cfg.checkpoint.load_rng = False
++    cfg.checkpoint.save_optim = False
++    cfg.checkpoint.save_rng = False
++    # =========================== checkpoint config ===========================
++
++    # =========================== logger config ===========================
++    cfg.logger.log_interval = 1
++    cfg.logger.log_throughput = True
++    cfg.logger.logging_level = 40
++    # =========================== logger config ===========================
++
++    # =========================== model config ===========================
++    cfg.model.cross_entropy_fusion_impl = "te"
++    cfg.model.cross_entropy_loss_fusion = True
++    cfg.model.moe_flex_dispatcher_backend = "deepep"
++    cfg.model.moe_flex_dispatcher_num_sms = 24
++    cfg.model.moe_permute_fusion = True
++    cfg.model.moe_router_fusion = True
++    cfg.model.moe_token_dispatcher_type = "flex"
++    # =========================== model config ===========================
++
++    # =========================== test config ===========================
 +    cfg.model.num_layers = 8
 +    cfg.model.linear_attention_freq = cfg.model.linear_attention_freq[: cfg.model.num_layers]
 +    cfg.model.hybrid_layer_pattern = None
++    # =========================== test config ===========================
++
 +    cfg.env_vars = {
 +        **cfg.env_vars,
 +        "NVTE_USE_HIPBLASLT_GROUPEDGEMM": 1,
@@ -291,10 +346,10 @@ index 0000000000000000000000000000000000000000..d990c5369fb555f15421e25ab4a784e0
 +__all__ = ["qwen38_flash_next_sft_16gpu_bw1300_bf16_test_config"]
 diff --git a/src/megatron/bridge/recipes/qwen_vl/bw1300/qwen38_flash_next.py b/src/megatron/bridge/recipes/qwen_vl/bw1300/qwen38_flash_next.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..02afe00f8f36270acda3e96dcfc60edace0b98a2
+index 0000000000000000000000000000000000000000..24f2d185d56cdfe0b50a204370d4d0671162c14a
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/qwen_vl/bw1300/qwen38_flash_next.py
-@@ -0,0 +1,36 @@
+@@ -0,0 +1,37 @@
 +# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
 +# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 +# Modified by Hygon Information Technology Co., Ltd., 2026.
@@ -323,6 +378,7 @@ index 0000000000000000000000000000000000000000..02afe00f8f36270acda3e96dcfc60eda
 +def qwen38_flash_next_sft_16gpu_bw1300_bf16_test_config() -> ConfigContainer:
 +    """Return the BW1300 16-GPU SFT test configuration for Qwen3.8 Flash Next."""
 +    cfg = qwen38_flash_next_sft_32gpu_bw1000_bf16_test_config()
++
 +    cfg.env_vars = {
 +        **cfg.env_vars,
 +        "DEEP_EP_NORMAL_MNVL": 1,

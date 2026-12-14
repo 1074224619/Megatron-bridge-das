@@ -130,12 +130,9 @@ PARALLEL_CONFIG=(
 
 # ===================================== Model Config =====================================
 MOE_FLEX_DISPATCHER_BACKEND=deepep
-MOE_FLEX_DISPATCHER_NUM_SMS=60
+MOE_FLEX_DISPATCHER_NUM_SMS=24
 
 MODEL_CONFIG=(
-    model.moe_token_dispatcher_type=flex
-    model.moe_flex_dispatcher_backend=${MOE_FLEX_DISPATCHER_BACKEND}
-    model.moe_flex_dispatcher_num_sms=${MOE_FLEX_DISPATCHER_NUM_SMS}
 )
 
 # ===================================== Checkpoint & Logging Config =====================================
@@ -145,15 +142,8 @@ CONFIG_DUMP=${SAVE_DIR}/${RECIPE}.yaml
 CKPT_AND_LOGGING_CONFIG=(
     checkpoint.pretrained_checkpoint=${LOCAL_CORE_PATH}/iter_0000000
     checkpoint.load=${SAVE_DIR}/ckpt
-    checkpoint.load_optim=false
-    checkpoint.load_rng=false
     checkpoint.save=${SAVE_DIR}/ckpt
-    checkpoint.save_optim=false
-    checkpoint.save_rng=false
     checkpoint.save_interval=100
-    logger.log_interval=1
-    logger.logging_level=40
-    logger.log_throughput=true
     logger.tensorboard_dir=${SAVE_DIR}/tb_logs
     logger.save_config_filepath=${CONFIG_DUMP}
 )

@@ -12,10 +12,10 @@ index 822a8400f79f48d9511f54e98ad1017d07665c2a..3bed93570bbd380e55733f2682cace74
  
  def deepseek_v4_supports_fused_dsa_kernels() -> bool:
 diff --git a/src/megatron/bridge/recipes/deepseek/__init__.py b/src/megatron/bridge/recipes/deepseek/__init__.py
-index c1b8a11..24a119d 100644
+index d51eccc081bcc1aec90a0236c3a1c3a91c5e61be..8ff854c6e0085d828acaf3a494b6457408ed4406 100644
 --- a/src/megatron/bridge/recipes/deepseek/__init__.py
 +++ b/src/megatron/bridge/recipes/deepseek/__init__.py
-@@ -53,6 +53,19 @@ from .gb300.deepseek_v4 import (
+@@ -55,6 +55,19 @@ from .gb300.deepseek_v4 import (
      deepseek_v4_pro_pretrain_32gpu_gb300_bf16_config,
      deepseek_v4_pro_pretrain_32gpu_gb300_fp8mx_config,
  )
@@ -35,7 +35,7 @@ index c1b8a11..24a119d 100644
  
  
  __all__ = [
-@@ -63,6 +76,15 @@ __all__ = [
+@@ -65,6 +78,15 @@ __all__ = [
      # DeepSeek V4
      "deepseek_v4_flash_peft_openmath_thinking_packed_config",
      "deepseek_v4_flash_peft_openmath_thinking_packed_gb200_config",
@@ -53,7 +53,7 @@ index c1b8a11..24a119d 100644
      "deepseek_v4_flash_pretrain_muon_config",
 diff --git a/src/megatron/bridge/recipes/deepseek/bw1101/__init__.py b/src/megatron/bridge/recipes/deepseek/bw1101/__init__.py
 new file mode 100644
-index 0000000..7bc1a11
+index 0000000000000000000000000000000000000000..7bc1a11623f3d4d50537f7d6c2eb2fcbf31ce434
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/deepseek/bw1101/__init__.py
 @@ -0,0 +1,24 @@
@@ -83,10 +83,10 @@ index 0000000..7bc1a11
 +]
 diff --git a/src/megatron/bridge/recipes/deepseek/bw1101/deepseek_v4.py b/src/megatron/bridge/recipes/deepseek/bw1101/deepseek_v4.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..b3f32dc0e9bb9ca7efc061ad3e0b32bfc33ff772
+index 0000000000000000000000000000000000000000..ef68e5ddfccd4c44f9bc4e1516bec43922d5eca0
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/deepseek/bw1101/deepseek_v4.py
-@@ -0,0 +1,114 @@
+@@ -0,0 +1,267 @@
 +# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
 +# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 +# Modified by Hygon Information Technology Co., Ltd., 2026.
@@ -106,6 +106,8 @@ index 0000000000000000000000000000000000000000..b3f32dc0e9bb9ca7efc061ad3e0b32bf
 +
 +from __future__ import annotations
 +
++import torch
++
 +from megatron.bridge.models.deepseek.deepseek_v4_bridge import (
 +    set_deepseek_v4_pipeline_model_parallel_layout,
 +)
@@ -123,12 +125,42 @@ index 0000000000000000000000000000000000000000..b3f32dc0e9bb9ca7efc061ad3e0b32bf
 +def deepseek_v4_flash_pretrain_16gpu_bw1101_bf16_test_config() -> ConfigContainer:
 +    """Return the BW1101-optimized 16-layer pretrain test config."""
 +    cfg = deepseek_v4_flash_pretrain_64gpu_gb200_bf16_config()
++
++    # =========================== checkpoint config ===========================
++    cfg.checkpoint.load_optim = False
++    cfg.checkpoint.load_rng = False
++    cfg.checkpoint.save_optim = False
++    cfg.checkpoint.save_rng = False
++    # =========================== checkpoint config ===========================
++
++    # =========================== logger config ===========================
++    cfg.logger.log_interval = 1
++    cfg.logger.log_throughput = True
++    cfg.logger.logging_level = 40
++    # =========================== logger config ===========================
++
++    # =========================== model config ===========================
++    cfg.model.cross_entropy_fusion_impl = "te"
++    cfg.model.cross_entropy_loss_fusion = True
 +    cfg.model.fine_grained_activation_offloading = False
-+    cfg.env_vars.pop("NVTE_CPU_OFFLOAD_V1", None)
++    cfg.model.moe_flex_dispatcher_backend = "deepep"
++    cfg.model.moe_flex_dispatcher_num_sms = 24
++    if torch.version.hip is not None:
++        pass
++    else:
++        cfg.model.mhc_fused_backend = "cutile"
++    cfg.model.moe_permute_fusion = True
++    cfg.model.moe_router_fusion = True
++    cfg.model.moe_token_dispatcher_type = "flex"
++    # =========================== model config ===========================
++
++    # =========================== test config ===========================
 +    cfg.model.hybrid_layer_pattern = "WEWECEHECEHECEHE"
 +    cfg.model.num_layers = 16
 +    set_deepseek_v4_pipeline_model_parallel_layout(cfg.model)
++    # =========================== test config ===========================
 +
++    cfg.env_vars.pop("NVTE_CPU_OFFLOAD_V1", None)
 +    cfg.env_vars = {
 +        **cfg.env_vars,
 +        "NVTE_USE_HIPBLASLT_GROUPEDGEMM": 1,
@@ -139,12 +171,42 @@ index 0000000000000000000000000000000000000000..b3f32dc0e9bb9ca7efc061ad3e0b32bf
 +def deepseek_v4_flash_pretrain_16gpu_bw1101_bf16_muon_test_config() -> ConfigContainer:
 +    """Return the BW1101-optimized 16-layer pretrain test config."""
 +    cfg = deepseek_v4_flash_pretrain_64gpu_gb200_bf16_muon_config()
++
++    # =========================== checkpoint config ===========================
++    cfg.checkpoint.load_optim = False
++    cfg.checkpoint.load_rng = False
++    cfg.checkpoint.save_optim = False
++    cfg.checkpoint.save_rng = False
++    # =========================== checkpoint config ===========================
++
++    # =========================== logger config ===========================
++    cfg.logger.log_interval = 1
++    cfg.logger.log_throughput = True
++    cfg.logger.logging_level = 40
++    # =========================== logger config ===========================
++
++    # =========================== model config ===========================
++    cfg.model.cross_entropy_fusion_impl = "te"
++    cfg.model.cross_entropy_loss_fusion = True
 +    cfg.model.fine_grained_activation_offloading = False
-+    cfg.env_vars.pop("NVTE_CPU_OFFLOAD_V1", None)
++    cfg.model.moe_flex_dispatcher_backend = "deepep"
++    cfg.model.moe_flex_dispatcher_num_sms = 24
++    if torch.version.hip is not None:
++        pass
++    else:
++        cfg.model.mhc_fused_backend = "cutile"
++    cfg.model.moe_permute_fusion = True
++    cfg.model.moe_router_fusion = True
++    cfg.model.moe_token_dispatcher_type = "flex"
++    # =========================== model config ===========================
++
++    # =========================== test config ===========================
 +    cfg.model.hybrid_layer_pattern = "WEWECEHECEHECEHE"
 +    cfg.model.num_layers = 16
 +    set_deepseek_v4_pipeline_model_parallel_layout(cfg.model)
++    # =========================== test config ===========================
 +
++    cfg.env_vars.pop("NVTE_CPU_OFFLOAD_V1", None)
 +    cfg.env_vars = {
 +        **cfg.env_vars,
 +        "NVTE_USE_HIPBLASLT_GROUPEDGEMM": 1,
@@ -155,27 +217,90 @@ index 0000000000000000000000000000000000000000..b3f32dc0e9bb9ca7efc061ad3e0b32bf
 +def deepseek_v4_flash_pretrain_16gpu_bw1101_fp8sc_test_config() -> ConfigContainer:
 +    """Return the BW1101-optimized 16-layer pretrain test config."""
 +    cfg = deepseek_v4_flash_pretrain_64gpu_gb200_fp8mx_config()
++
++    # =========================== checkpoint config ===========================
++    cfg.checkpoint.load_optim = False
++    cfg.checkpoint.load_rng = False
++    cfg.checkpoint.save_optim = False
++    cfg.checkpoint.save_rng = False
++    # =========================== checkpoint config ===========================
++
++    # =========================== logger config ===========================
++    cfg.logger.log_interval = 1
++    cfg.logger.log_throughput = True
++    cfg.logger.logging_level = 40
++    # =========================== logger config ===========================
++
++    # =========================== model config ===========================
++    cfg.model.cross_entropy_fusion_impl = "te"
++    cfg.model.cross_entropy_loss_fusion = True
 +    cfg.model.fine_grained_activation_offloading = False
-+    cfg.env_vars.pop("NVTE_CPU_OFFLOAD_V1", None)
++    cfg.model.moe_flex_dispatcher_backend = "deepep"
++    cfg.model.moe_flex_dispatcher_num_sms = 24
++    if torch.version.hip is not None:
++        pass
++    else:
++        cfg.model.mhc_fused_backend = "cutile"
++    cfg.model.moe_permute_fusion = True
++    cfg.model.moe_router_fusion = True
++    cfg.model.moe_router_padding_for_fp8 = False
++    cfg.model.moe_token_dispatcher_type = "flex"
++    cfg.model.quant_recipe = None
++    # =========================== model config ===========================
++
++    # =========================== precision config ===========================
++    cfg.mixed_precision = bf16_with_fp8_subchannel_scaling_mixed()
++    # =========================== precision config ===========================
++
++    # =========================== test config ===========================
 +    cfg.model.hybrid_layer_pattern = "WEWECEHECEHECEHE"
 +    cfg.model.num_layers = 16
 +    set_deepseek_v4_pipeline_model_parallel_layout(cfg.model)
++    # =========================== test config ===========================
 +
-+    cfg.mixed_precision = bf16_with_fp8_subchannel_scaling_mixed()
-+    cfg.model.moe_router_padding_for_fp8 = False
-+    cfg.model.quant_recipe = None
++    cfg.env_vars.pop("NVTE_CPU_OFFLOAD_V1", None)
 +    return cfg
 +
 +
 +def deepseek_v4_flash_sft_16gpu_bw1101_bf16_test_config() -> ConfigContainer:
 +    """Return the BW1101-optimized packed OpenMath SFT test config."""
 +    cfg = deepseek_v4_flash_sft_openmath_thinking_packed_gb200_config()
++
++    # =========================== checkpoint config ===========================
++    cfg.checkpoint.load_optim = False
++    cfg.checkpoint.load_rng = False
++    cfg.checkpoint.save_optim = False
++    cfg.checkpoint.save_rng = False
++    # =========================== checkpoint config ===========================
++
++    # =========================== logger config ===========================
++    cfg.logger.log_interval = 1
++    cfg.logger.log_throughput = True
++    cfg.logger.logging_level = 40
++    # =========================== logger config ===========================
++
++    # =========================== model config ===========================
++    cfg.model.cross_entropy_fusion_impl = "te"
++    cfg.model.cross_entropy_loss_fusion = True
 +    cfg.model.fine_grained_activation_offloading = False
-+    cfg.env_vars.pop("NVTE_CPU_OFFLOAD_V1", None)
++    cfg.model.moe_flex_dispatcher_backend = "deepep"
++    cfg.model.moe_flex_dispatcher_num_sms = 24
++    if torch.version.hip is not None:
++        pass
++    else:
++        cfg.model.mhc_fused_backend = "cutile"
++    cfg.model.moe_permute_fusion = True
++    cfg.model.moe_router_fusion = True
++    cfg.model.moe_token_dispatcher_type = "flex"
++    # =========================== model config ===========================
++
++    # =========================== test config ===========================
 +    cfg.model.hybrid_layer_pattern = "WEWECEHECEHECEHE"
 +    cfg.model.num_layers = 16
 +    set_deepseek_v4_pipeline_model_parallel_layout(cfg.model)
++    # =========================== test config ===========================
 +
++    cfg.env_vars.pop("NVTE_CPU_OFFLOAD_V1", None)
 +    cfg.env_vars = {
 +        **cfg.env_vars,
 +        "NVTE_USE_HIPBLASLT_GROUPEDGEMM": 1,
@@ -186,6 +311,34 @@ index 0000000000000000000000000000000000000000..b3f32dc0e9bb9ca7efc061ad3e0b32bf
 +def deepseek_v4_flash_peft_32gpu_bw1101_bf16_config() -> ConfigContainer:
 +    """Return the BW1101-optimized packed OpenMath LoRA config."""
 +    cfg = deepseek_v4_flash_peft_openmath_thinking_packed_gb200_config()
++
++    # =========================== checkpoint config ===========================
++    cfg.checkpoint.load_optim = False
++    cfg.checkpoint.load_rng = False
++    cfg.checkpoint.save_optim = False
++    cfg.checkpoint.save_rng = False
++    # =========================== checkpoint config ===========================
++
++    # =========================== logger config ===========================
++    cfg.logger.log_interval = 1
++    cfg.logger.log_throughput = True
++    cfg.logger.logging_level = 40
++    # =========================== logger config ===========================
++
++    # =========================== model config ===========================
++    cfg.model.cross_entropy_fusion_impl = "te"
++    cfg.model.cross_entropy_loss_fusion = True
++    cfg.model.fine_grained_activation_offloading = False
++    cfg.model.moe_flex_dispatcher_backend = "deepep"
++    cfg.model.moe_flex_dispatcher_num_sms = 24
++    if torch.version.hip is not None:
++        pass
++    else:
++        cfg.model.mhc_fused_backend = "cutile"
++    cfg.model.moe_permute_fusion = True
++    cfg.model.moe_router_fusion = True
++    cfg.model.moe_token_dispatcher_type = "flex"
++    # =========================== model config ===========================
 +
 +    cfg.env_vars = {
 +        **cfg.env_vars,
@@ -203,7 +356,7 @@ index 0000000000000000000000000000000000000000..b3f32dc0e9bb9ca7efc061ad3e0b32bf
 +]
 diff --git a/src/megatron/bridge/recipes/deepseek/bw1300/__init__.py b/src/megatron/bridge/recipes/deepseek/bw1300/__init__.py
 new file mode 100644
-index 0000000..62eb987
+index 0000000000000000000000000000000000000000..62eb98732824fec70de7125fdfe1dc707fb8807c
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/deepseek/bw1300/__init__.py
 @@ -0,0 +1,23 @@
@@ -232,10 +385,10 @@ index 0000000..62eb987
 +]
 diff --git a/src/megatron/bridge/recipes/deepseek/bw1300/deepseek_v4.py b/src/megatron/bridge/recipes/deepseek/bw1300/deepseek_v4.py
 new file mode 100644
-index 0000000..89febae
+index 0000000000000000000000000000000000000000..17384187e164343bf16c0474919e5666d55fe7b5
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/deepseek/bw1300/deepseek_v4.py
-@@ -0,0 +1,73 @@
+@@ -0,0 +1,77 @@
 +# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
 +# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 +#
@@ -266,6 +419,7 @@ index 0000000..89febae
 +def deepseek_v4_flash_pretrain_16gpu_bw1300_bf16_test_config() -> ConfigContainer:
 +    """DeepSeek-V4-Flash bounded pretraining on 16 BW1300 GPUs."""
 +    cfg = deepseek_v4_flash_pretrain_16gpu_bw1101_bf16_test_config()
++
 +    cfg.env_vars = {
 +        **cfg.env_vars,
 +        "DEEP_EP_NORMAL_MNVL": 1,
@@ -276,6 +430,7 @@ index 0000000..89febae
 +def deepseek_v4_flash_pretrain_16gpu_bw1300_bf16_muon_test_config() -> ConfigContainer:
 +    """DeepSeek-V4-Flash bounded Muon pretraining on 16 BW1300 GPUs."""
 +    cfg = deepseek_v4_flash_pretrain_16gpu_bw1101_bf16_muon_test_config()
++
 +    cfg.env_vars = {
 +        **cfg.env_vars,
 +        "DEEP_EP_NORMAL_MNVL": 1,
@@ -286,6 +441,7 @@ index 0000000..89febae
 +def deepseek_v4_flash_pretrain_16gpu_bw1300_fp8sc_test_config() -> ConfigContainer:
 +    """DeepSeek-V4-Flash bounded FP8 subchannel pretraining on 16 BW1300 GPUs."""
 +    cfg = deepseek_v4_flash_pretrain_16gpu_bw1101_fp8sc_test_config()
++
 +    cfg.env_vars = {
 +        **cfg.env_vars,
 +        "DEEP_EP_NORMAL_MNVL": 1,
@@ -296,6 +452,7 @@ index 0000000..89febae
 +def deepseek_v4_flash_sft_16gpu_bw1300_bf16_test_config() -> ConfigContainer:
 +    """DeepSeek-V4-Flash packed OpenMath SFT on 16 BW1300 GPUs."""
 +    cfg = deepseek_v4_flash_sft_16gpu_bw1101_bf16_test_config()
++
 +    cfg.env_vars = {
 +        **cfg.env_vars,
 +        "DEEP_EP_NORMAL_MNVL": 1,
