@@ -230,7 +230,6 @@ else
            --allow-run-as-root \
            --bind-to none \
            --output :raw \
-           --mca plm_rsh_no_tree_spawn 1 \
            --mca plm_rsh_args "-p ${PORT}" \
            "${env_args[@]}" \
            bash -c "
@@ -300,7 +299,6 @@ case "${MODE}" in
                 --allow-run-as-root \
                 --bind-to none \
                 --output :raw \
-                --mca plm_rsh_no_tree_spawn 1 \
                 --mca plm_rsh_args "-p ${PORT}" \
                 "${env_args[@]}" \
                 bash -c "
