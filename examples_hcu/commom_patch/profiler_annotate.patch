@@ -1,9 +1,9 @@
 diff --git a/src/megatron/bridge/profiler_annotate.py b/src/megatron/bridge/profiler_annotate.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..2bf46def597fe2f838ac4f8a79d0cfddcf6b6a30
+index 0000000000000000000000000000000000000000..8f06bc337b7901cf5cd196a516bbfb30714e7e38
 --- /dev/null
 +++ b/src/megatron/bridge/profiler_annotate.py
-@@ -0,0 +1,922 @@
+@@ -0,0 +1,926 @@
 +# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
 +# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 +#
@@ -201,6 +201,10 @@ index 0000000000000000000000000000000000000000..2bf46def597fe2f838ac4f8a79d0cfdd
 +    f"{_MCORE}.fusions.fused_pre_gated_delta_rule.FusedPreGatedDeltaRuleFunction.backward": "FusedPreGatedDeltaRule::backward",
 +    f"{_FLA}.ops.gated_delta_rule.chunk.ChunkGatedDeltaRuleFunction.forward": "ChunkGatedDeltaRule::forward",
 +    f"{_FLA}.ops.gated_delta_rule.chunk.ChunkGatedDeltaRuleFunction.backward": "ChunkGatedDeltaRule::backward",
++
++    # GDN, FlashTrain kernels
++    f"{_FT}.gdn._Gdn.forward": "FlashTrainChunkGDN::forward",
++    f"{_FT}.gdn._Gdn.backward": "FlashTrainChunkGDN::backward",
 +
 +    # MoE token dispatch / combine (DeepEP v1, DeepEP v2, and HybridEP).
 +    f"{_MCORE}.transformer.moe.fused_a2a.FusedDispatch.forward": "DeepEPDispatch::forward",

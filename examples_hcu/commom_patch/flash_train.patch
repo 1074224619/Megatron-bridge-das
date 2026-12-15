@@ -14,3 +14,19 @@ index 123d7bdc10fc7f7e39d47b15a26644147b03e2ea..c0bbfd125c11bbc2f92cc6accd568fdd
  
      # KDA also relies on the shared FLA convolution, normalization, and CP helpers.
      HAVE_FLA_KDA = HAVE_FLA
+diff --git a/3rdparty/Megatron-LM/megatron/core/ssm/gated_delta_net/common.py b/3rdparty/Megatron-LM/megatron/core/ssm/gated_delta_net/common.py
+index a946707935349aeed9e84ebfc7a411e2e8f7c45d..79dd8c9850197ecee8f597351ce29f786c35a3c1 100644
+--- a/3rdparty/Megatron-LM/megatron/core/ssm/gated_delta_net/common.py
++++ b/3rdparty/Megatron-LM/megatron/core/ssm/gated_delta_net/common.py
+@@ -45,7 +45,10 @@ from megatron.core.utils import get_pg_size, nvtx_range_pop, nvtx_range_push
+ try:
+     from fla.modules.convolution import causal_conv1d
+     from fla.modules.l2norm import l2norm
+-    from fla.ops.gated_delta_rule import chunk_gated_delta_rule
++    if torch.version.hip is not None:
++        from flash_train.torch import chunk_gated_delta_rule
++    else:
++        from fla.ops.gated_delta_rule import chunk_gated_delta_rule
+ 
+     HAVE_FLA = True
+ except ImportError:
