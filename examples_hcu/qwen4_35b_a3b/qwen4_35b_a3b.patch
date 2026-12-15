@@ -1,0 +1,412 @@
+diff --git a/src/megatron/bridge/data/builders/energon.py b/src/megatron/bridge/data/builders/energon.py
+index 6b360fa4d164593d51129d4574416366d9f1019c..9ed7c1556287962207982239a0137641f8e83da6 100644
+--- a/src/megatron/bridge/data/builders/energon.py
++++ b/src/megatron/bridge/data/builders/energon.py
+@@ -351,11 +351,18 @@ def _build_builtin_energon_task_encoder(config: EnergonDatasetConfig) -> Any:
+             revision=task_config.hf_processor_revision,
+             trust_remote_code=trust_remote_code,
+         )
+-        image_processor = Qwen3VLProcessor.from_pretrained(
+-            task_config.hf_processor_path,
+-            revision=task_config.hf_processor_revision,
+-            trust_remote_code=trust_remote_code,
+-        )
++        try:
++            image_processor = AutoProcessor.from_pretrained(
++                task_config.hf_processor_path,
++                revision=task_config.hf_processor_revision,
++                trust_remote_code=trust_remote_code,
++            )
++        except Exception:
++            image_processor = Qwen3VLProcessor.from_pretrained(
++                task_config.hf_processor_path,
++                revision=task_config.hf_processor_revision,
++                trust_remote_code=trust_remote_code,
++            )
+         return QwenVLTaskEncoder(
+             tokenizer=tokenizer,
+             image_processor=image_processor,
+diff --git a/src/megatron/bridge/models/qwen/modeling_qwen4_exp/norms.py b/src/megatron/bridge/models/qwen/modeling_qwen4_exp/norms.py
+index 87dc757c3f1d6eb8b17121c38630c68f6826fe19..1eacb4700d56697249529704b256fd538ba27ad6 100644
+--- a/src/megatron/bridge/models/qwen/modeling_qwen4_exp/norms.py
++++ b/src/megatron/bridge/models/qwen/modeling_qwen4_exp/norms.py
+@@ -163,7 +163,7 @@ def _can_use_triton(x: Tensor, weight: Tensor) -> bool:
+     return (
+         triton is not None
+         and x.is_cuda
+-        and torch.version.hip is None
++        # and torch.version.hip is None
+         and 0 < x.numel() < 2**31  # Kernel offsets use signed 32-bit indexing.
+         and x.is_contiguous()
+         and weight.is_contiguous()
+diff --git a/src/megatron/bridge/models/qwen/qwen4_exp_bridge.py b/src/megatron/bridge/models/qwen/qwen4_exp_bridge.py
+index 39dc5982b7be4a7937721932e5ec1e99d25f61ea..127ee5766a74f4ab38c909b261ca665bf56a8049 100644
+--- a/src/megatron/bridge/models/qwen/qwen4_exp_bridge.py
++++ b/src/megatron/bridge/models/qwen/qwen4_exp_bridge.py
+@@ -719,10 +719,26 @@ class Qwen4ExpTextBridge(Qwen4ExpBridge):
+         return hf_pretrained
+ 
+ 
++@MegatronModelBridge.register_bridge(
++    source="Qwen4MoeForConditionalGeneration", target=Qwen4ExpVLModel, model_type="qwen4_moe"
++)
++class Qwen4MoeBridge(Qwen4ExpBridge):
++    """Bridge for Qwen4-MoE vision-language checkpoints (``Qwen4MoeForConditionalGeneration``)."""
++
++
++@MegatronModelBridge.register_bridge(
++    source="Qwen4MoeForCausalLM", target=Qwen4ExpHybridModel, model_type="qwen4_moe_text"
++)
++class Qwen4MoeTextBridge(Qwen4ExpTextBridge):
++    """Bridge for text-only Qwen4-MoE checkpoints (``Qwen4MoeForCausalLM``, ``model.`` prefix)."""
++
++
+ __all__ = [
+     "PLENGramEmbeddingMapping",
+     "Qwen4ExpBridge",
+     "Qwen4ExpTextBridge",
++    "Qwen4MoeBridge",
++    "Qwen4MoeTextBridge",
+     "get_qwen4_exp_hf_lm_prefix",
+     "get_qwen4_exp_text_config",
+     "linear_attention_pattern_from_hf",
+diff --git a/src/megatron/bridge/recipes/qwen_vl/__init__.py b/src/megatron/bridge/recipes/qwen_vl/__init__.py
+index 86f5b463fa5144b1d7f49777c00e2ae6b55e7136..9e071bafa52ef6139160507a7db7ec5f8ed7d444 100644
+--- a/src/megatron/bridge/recipes/qwen_vl/__init__.py
++++ b/src/megatron/bridge/recipes/qwen_vl/__init__.py
+@@ -80,10 +80,16 @@ from .qwen35_vl import (
+     qwen35_vl_800m_sft_config,
+ )
+ from .qwen38_flash_next import qwen38_flash_next_sft_64gpu_gb200_bf16_config
++from .qwen4_35b_a3b import (
++    qwen4_35b_a3b_sft_16gpu_bw1101_bf16_config,
++    qwen4_35b_a3b_sft_16gpu_bw1300_bf16_config,
++)
+ 
+ 
+ __all__ = [
+     "qwen38_flash_next_sft_64gpu_gb200_bf16_config",
++    "qwen4_35b_a3b_sft_16gpu_bw1101_bf16_config",
++    "qwen4_35b_a3b_sft_16gpu_bw1300_bf16_config",
+     # Qwen3.5-VL pretrain configs
+     "qwen35_vl_9b_pretrain_mock_config",
+     "qwen35_vl_27b_pretrain_16gpu_gb200_bf16_mock_config",
+diff --git a/src/megatron/bridge/recipes/qwen_vl/bw1101/__init__.py b/src/megatron/bridge/recipes/qwen_vl/bw1101/__init__.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..ed79c3d401f3ff756f75ae9ae2bb283f4742fedf
+--- /dev/null
++++ b/src/megatron/bridge/recipes/qwen_vl/bw1101/__init__.py
+@@ -0,0 +1,23 @@
++# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
++# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
++# Modified by Hygon Information Technology Co., Ltd., 2026.
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#     http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++"""BW1101 recipes for Qwen4-35B-A3B."""
++
++from .qwen4_35b_a3b import qwen4_35b_a3b_sft_16gpu_bw1101_bf16_config
++
++
++__all__ = [
++    "qwen4_35b_a3b_sft_16gpu_bw1101_bf16_config",
++]
+diff --git a/src/megatron/bridge/recipes/qwen_vl/bw1101/qwen4_35b_a3b.py b/src/megatron/bridge/recipes/qwen_vl/bw1101/qwen4_35b_a3b.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..859aa009cdbac17c740470d038182a761e9cb5ba
+--- /dev/null
++++ b/src/megatron/bridge/recipes/qwen_vl/bw1101/qwen4_35b_a3b.py
+@@ -0,0 +1,172 @@
++# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
++# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
++# Modified by Hygon Information Technology Co., Ltd., 2026.
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#     http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++"""BW1101 recipes for Qwen4-35B-A3B."""
++
++from __future__ import annotations
++
++from megatron.bridge import AutoBridge
++from megatron.bridge.data.builders.energon import EnergonDatasetConfig, QwenVLEnergonTaskEncoderConfig
++from megatron.bridge.recipes.common import _sft_common
++from megatron.bridge.training.config import ConfigContainer, OptimizerConfig, SchedulerConfig
++from megatron.bridge.training.mixed_precision import bf16_mixed
++
++
++_QWEN4_35B_A3B_MODEL_ID = "Qwen/Qwen4-35B-A3B"
++
++
++def qwen4_35b_a3b_sft_16gpu_bw1101_bf16_config() -> ConfigContainer:
++    """Qwen4-35B-A3B SFT on 16 BW1101 GPUs."""
++    cfg = _sft_common()
++
++    cfg.model = AutoBridge.from_hf_pretrained(_QWEN4_35B_A3B_MODEL_ID, text_only=False, trust_remote_code=True).get_model_config()
++
++    # =========================== checkpoint config ===========================
++    cfg.checkpoint.hf_trust_remote_code = True
++    cfg.checkpoint.load_optim = False
++    cfg.checkpoint.load_rng = False
++    cfg.checkpoint.save_optim = False
++    cfg.checkpoint.save_rng = False
++    # =========================== checkpoint config ===========================
++
++    # =========================== logger config ===========================
++    cfg.logger.log_interval = 1
++    cfg.logger.log_throughput = True
++    cfg.logger.logging_level = 40
++    # =========================== logger config ===========================
++
++    # =========================== model config ===========================
++    cfg.model.attention_dropout = 0.0
++    cfg.model.bias_activation_fusion = True
++    cfg.model.calculate_per_token_loss = True
++    cfg.model.cross_entropy_fusion_impl = "te"
++    cfg.model.cross_entropy_loss_fusion = True
++    cfg.model.cuda_graph_impl = "none"
++    cfg.model.gdn_pre_gated_delta_rule_fusion = True
++    cfg.model.gradient_accumulation_fusion = True
++    cfg.model.hidden_dropout = 0.0
++    cfg.model.moe_aux_loss_coeff = 0.0
++    cfg.model.moe_flex_dispatcher_backend = "deepep"
++    cfg.model.moe_flex_dispatcher_num_sms = 24
++    cfg.model.moe_grouped_gemm = True
++    cfg.model.moe_permute_fusion = True
++    cfg.model.moe_permute_fusion_into_hybridep = False
++    cfg.model.moe_router_fusion = True
++    cfg.model.moe_shared_expert_overlap = False
++    cfg.model.moe_token_dispatcher_type = "flex"
++    cfg.model.perform_initialization = False
++    cfg.model.ple_embedding_sharding = "ep"
++    cfg.model.ple_freeze_ngram_embeddings = True
++    cfg.model.recompute_granularity = None
++    cfg.model.seq_length = 4096
++    cfg.model.sequence_parallel = True
++    # =========================== model config ===========================
++
++    # =========================== parallel config ===========================
++    cfg.model.tensor_model_parallel_size = 2
++    cfg.model.pipeline_model_parallel_size = 1
++    cfg.model.expert_model_parallel_size = 16
++    cfg.model.expert_tensor_parallel_size = 1
++    cfg.model.context_parallel_size = 1
++    cfg.model.virtual_pipeline_model_parallel_size = None
++    # =========================== parallel config ===========================
++
++    # =========================== optimizer config ===========================
++    cfg.optimizer = OptimizerConfig(
++        bf16=True,
++        clip_grad=1.0,
++        lr=1e-6,
++        min_lr=1e-6,
++        optimizer="adam",
++        use_distributed_optimizer=True,
++        use_precision_aware_optimizer=False,
++        weight_decay=0.0,
++    )
++    cfg.scheduler = SchedulerConfig(
++        end_weight_decay=0.0,
++        lr_decay_iters=1000000,
++        lr_decay_style="constant",
++        lr_warmup_iters=0,
++        start_weight_decay=0.0,
++        weight_decay_incr_style="constant",
++    )
++    # =========================== optimizer config ===========================
++
++    # =========================== precision config ===========================
++    cfg.mixed_precision = bf16_mixed()
++    cfg.mixed_precision.grad_reduce_in_fp32 = True
++    # =========================== precision config ===========================
++
++    # =========================== train config ===========================
++    cfg.ddp.average_in_collective = False
++    cfg.ddp.check_for_nan_in_grad = True
++    cfg.ddp.grad_reduce_in_fp32 = True
++    cfg.ddp.overlap_grad_reduce = True
++    cfg.ddp.overlap_param_gather = True
++    cfg.ddp.use_distributed_optimizer = True
++    cfg.dist.enable_megatron_core_experimental = True
++    cfg.rng.seed = 1234
++    cfg.tokenizer.hf_tokenizer_kwargs = {"trust_remote_code": True}
++    cfg.tokenizer.tokenizer_model = _QWEN4_35B_A3B_MODEL_ID
++    cfg.tokenizer.trust_remote_code = True
++    cfg.tokenizer.use_tokenizer_vocab_size = False
++    cfg.train.global_batch_size = 32
++    cfg.train.manual_gc = True
++    cfg.train.manual_gc_interval = 100
++    cfg.train.micro_batch_size = 2
++    cfg.train.train_iters = 100
++    # =========================== train config ===========================
++
++    # =========================== data config ===========================
++    vision = cfg.model.vision_config
++    encoder = QwenVLEnergonTaskEncoderConfig(
++        hf_processor_path=_QWEN4_35B_A3B_MODEL_ID,
++        max_num_frames=1,
++        max_num_images=1,
++        max_pixels=262144,
++        max_visual_tokens=4096 - 1,
++        min_pixels=65536,
++        patch_size=vision["patch_size"],
++        spatial_merge_size=vision["spatial_merge_size"],
++        temporal_patch_size=vision["temporal_patch_size"],
++        trust_remote_code=True,
++    )
++    cfg.dataset = EnergonDatasetConfig(
++        do_validation=False,
++        enable_in_batch_packing=False,
++        micro_batch_size=2,
++        num_workers=2,
++        packing_buffer_size=None,
++        pad_to_max_length=True,
++        pad_to_multiple_of=8,
++        path=None,
++        persistent_workers=True,
++        seq_length=4096,
++        shuffle_buffer_size=100,
++        task_encoder=encoder,
++        trust_remote_code=True,
++    )
++    # =========================== data config ===========================
++
++    cfg.env_vars = {
++        **cfg.env_vars,
++        "NVTE_USE_HIPBLASLT_GROUPEDGEMM": 1,
++    }
++    return cfg
++
++
++__all__ = [
++    "qwen4_35b_a3b_sft_16gpu_bw1101_bf16_config",
++]
+diff --git a/src/megatron/bridge/recipes/qwen_vl/bw1300/__init__.py b/src/megatron/bridge/recipes/qwen_vl/bw1300/__init__.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..0a399860eeb4acaf7e2c5e1d048021ece1c382d3
+--- /dev/null
++++ b/src/megatron/bridge/recipes/qwen_vl/bw1300/__init__.py
+@@ -0,0 +1,23 @@
++# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
++# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
++# Modified by Hygon Information Technology Co., Ltd., 2026.
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#     http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++"""BW1300 recipes for Qwen4-35B-A3B."""
++
++from .qwen4_35b_a3b import qwen4_35b_a3b_sft_16gpu_bw1300_bf16_config
++
++
++__all__ = [
++    "qwen4_35b_a3b_sft_16gpu_bw1300_bf16_config",
++]
+diff --git a/src/megatron/bridge/recipes/qwen_vl/bw1300/qwen4_35b_a3b.py b/src/megatron/bridge/recipes/qwen_vl/bw1300/qwen4_35b_a3b.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..edd487ec0c02aa80833cc1d2aa9d694116d75542
+--- /dev/null
++++ b/src/megatron/bridge/recipes/qwen_vl/bw1300/qwen4_35b_a3b.py
+@@ -0,0 +1,39 @@
++# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
++# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
++# Modified by Hygon Information Technology Co., Ltd., 2026.
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#     http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++"""BW1300 recipes for Qwen4-35B-A3B."""
++
++from __future__ import annotations
++
++from megatron.bridge.recipes.qwen_vl.bw1101.qwen4_35b_a3b import (
++    qwen4_35b_a3b_sft_16gpu_bw1101_bf16_config,
++)
++from megatron.bridge.training.config import ConfigContainer
++
++
++def qwen4_35b_a3b_sft_16gpu_bw1300_bf16_config() -> ConfigContainer:
++    """Return the BW1300 16-GPU BF16 SFT configuration for Qwen4-35B-A3B."""
++    cfg = qwen4_35b_a3b_sft_16gpu_bw1101_bf16_config()
++
++    cfg.env_vars = {
++        **cfg.env_vars,
++        "DEEP_EP_NORMAL_MNVL": 1,
++    }
++    return cfg
++
++
++__all__ = [
++    "qwen4_35b_a3b_sft_16gpu_bw1300_bf16_config",
++]
+diff --git a/src/megatron/bridge/recipes/qwen_vl/qwen4_35b_a3b.py b/src/megatron/bridge/recipes/qwen_vl/qwen4_35b_a3b.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..2a5caa27614ff9a96f63768d7a10c17545a6993f
+--- /dev/null
++++ b/src/megatron/bridge/recipes/qwen_vl/qwen4_35b_a3b.py
+@@ -0,0 +1,32 @@
++# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
++# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
++# Modified by Hygon Information Technology Co., Ltd., 2026.
++#
++# Licensed under the Apache License, Version 2.0 (the "License");
++# you may not use this file except in compliance with the License.
++# You may obtain a copy of the License at
++#
++#     http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing, software
++# distributed under the License is distributed on an "AS IS" BASIS,
++# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++# See the License for the specific language governing permissions and
++# limitations under the License.
++# ruff: noqa: F401
++"""Qwen4-35B-A3B VL recipe entry points."""
++
++from __future__ import annotations
++
++from megatron.bridge.recipes.qwen_vl.bw1101.qwen4_35b_a3b import (
++    qwen4_35b_a3b_sft_16gpu_bw1101_bf16_config,
++)
++from megatron.bridge.recipes.qwen_vl.bw1300.qwen4_35b_a3b import (
++    qwen4_35b_a3b_sft_16gpu_bw1300_bf16_config,
++)
++
++
++__all__ = [
++    "qwen4_35b_a3b_sft_16gpu_bw1101_bf16_config",
++    "qwen4_35b_a3b_sft_16gpu_bw1300_bf16_config",
++]
