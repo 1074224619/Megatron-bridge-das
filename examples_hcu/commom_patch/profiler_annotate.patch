@@ -1,9 +1,9 @@
 diff --git a/src/megatron/bridge/profiler_annotate.py b/src/megatron/bridge/profiler_annotate.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..8f06bc337b7901cf5cd196a516bbfb30714e7e38
+index 0000000000000000000000000000000000000000..f3e5080c7f62461e19f2194e9ee8e99fb295ef3e
 --- /dev/null
 +++ b/src/megatron/bridge/profiler_annotate.py
-@@ -0,0 +1,926 @@
+@@ -0,0 +1,924 @@
 +# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
 +# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 +#
@@ -64,10 +64,11 @@ index 0000000000000000000000000000000000000000..8f06bc337b7901cf5cd196a516bbfb30
 +
 +from megatron.core.utils import is_te_min_version
 +
-+_FT     = "flash_train.torch"
-+_FLA    = "fla"
-+_TE     = "transformer_engine"
-+_MCORE  = "megatron.core"
++_CUDNN     = "cudnn"
++_FLA       = "fla"
++_FT        = "flash_train.torch"
++_MCORE     = "megatron.core"
++_TE        = "transformer_engine"
 +
 +
 +# Dotted path -> range name, (forward, autograd-generated backward), or phase template.
@@ -134,35 +135,32 @@ index 0000000000000000000000000000000000000000..8f06bc337b7901cf5cd196a516bbfb30
 +    f"{_FT}.FusedProjRmsComputeH.forward": "ProjRmsComputeHHip::forward",
 +    f"{_FT}.FusedProjRmsComputeH.backward": "ProjRmsComputeHHip::backward",
 +
-+    # CSA / DSA, native and fused sparse attention
-+    f"{_MCORE}.transformer.experimental_attention_variant.csa.unfused_compressed_sparse_attn": (
-+        "CompressedSparseAttention::forward",
-+        "CompressedSparseAttention::backward",
-+    ),
-+    f"{_MCORE}.transformer.experimental_attention_variant.csa_utils.fused_sparse_attention.CSASparseAttnFunc.forward": "CSASparseAttnFunc::forward",
-+    f"{_MCORE}.transformer.experimental_attention_variant.csa_utils.fused_sparse_attention.CSASparseAttnFunc.backward": "CSASparseAttnFunc::backward",
-+    f"{_MCORE}.transformer.experimental_attention_variant.csa_utils.fused_sparse_attention.FusedCSAIndexerSparseAttnFunc.forward": "FusedCSAIndexerSparseAttnFunc::forward",
-+    f"{_MCORE}.transformer.experimental_attention_variant.csa_utils.fused_sparse_attention.FusedCSAIndexerSparseAttnFunc.backward": "FusedCSAIndexerSparseAttnFunc::backward",
-+    f"{_MCORE}.transformer.experimental_attention_variant.dsa_cudnn_kernels.FusedSparseAttentionFunc.forward": "FusedSparseAttentionFunc::forward",
-+    f"{_MCORE}.transformer.experimental_attention_variant.dsa_cudnn_kernels.FusedSparseAttentionFunc.backward": "FusedSparseAttentionFunc::backward",
++    # DSA, fused cudnn / flash_mla kernels
++    "flash_mla.flash_mla_sparse_fwd": "DSASparseAttnCudnn::forward",
++    f"{_CUDNN}.DSA.sparse_attention_backward_wrapper": "DSASparseAttnCudnn::backward",
++    f"{_CUDNN}.DSA.compactify_wrapper": "DSACompactifyCudnn::forward",
++    f"{_CUDNN}.DSA.indexer_forward_wrapper": "DSAIndexerCudnn::forward",
++    f"{_CUDNN}.DSA.indexer_backward_wrapper": "DSAIndexerCudnn::backward",
++    f"{_CUDNN}.DSA.indexer_top_k_wrapper": "DSAIndexerTopKCudnn::forward",
++    f"{_CUDNN}.DSA.sparse_indexer_score_recompute_wrapper": "DSASparseIndexerScoreRecomputeCudnn::forward",
++    f"{_CUDNN}.DSA.sparse_attn_score_recompute_wrapper": "DSASparseAttnScoreRecomputeCudnn::forward",
++    f"{_CUDNN}.DSA.dense_indexer_score_recompute_wrapper": "DSADenseIndexerScoreRecomputeCudnn::forward",
++    f"{_CUDNN}.DSA.dense_attn_score_recompute_wrapper": "DSADenseAttnScoreRecomputeCudnn::forward",
++    f"{_CUDNN}.DSA.dense_indexer_backward_wrapper": "DSADenseIndexerCudnn::backward",
 +
-+    # Packed CSA and the FlashMLA kernel adapters (also called from non-packed CSA).
-+    f"{_MCORE}.transformer.experimental_attention_variant.csa_utils.packed_sparse_attention.CSASparseAttnFunc.forward": "CSASparseAttnFuncPacked::forward",
-+    f"{_MCORE}.transformer.experimental_attention_variant.csa_utils.packed_sparse_attention.CSASparseAttnFunc.backward": "CSASparseAttnFuncPacked::backward",
-+    f"{_MCORE}.transformer.experimental_attention_variant.csa_utils.packed_sparse_attention.FusedCSAIndexerSparseAttnFromTopkFunc.forward": "FusedCSAIndexerSparseAttnFromTopk::forward",
-+    f"{_MCORE}.transformer.experimental_attention_variant.csa_utils.packed_sparse_attention.FusedCSAIndexerSparseAttnFromTopkFunc.backward": "FusedCSAIndexerSparseAttnFromTopk::backward",
-+    f"{_MCORE}.transformer.experimental_attention_variant.csa_utils.fused_sparse_attention._csa_fwd_flash_mla": "CSASparseAttentionKernel::forward",
-+    f"{_MCORE}.transformer.experimental_attention_variant.csa_utils.fused_sparse_attention._csa_sparse_attention_backward": "CSASparseAttentionKernel::backward",
-+    f"{_MCORE}.transformer.experimental_attention_variant.csa_utils.fused_sparse_attention._indexer_topk_bshd": "CSAIndexerTopK::forward",
-+    f"{_MCORE}.transformer.experimental_attention_variant.csa_utils.packed_sparse_attention.indexer_topk": "CSAIndexerTopKPacked::forward",
-+    f"{_MCORE}.transformer.experimental_attention_variant.csa._pool_compressor_values": (
-+        "CSACompressorPool::forward",
-+        "CSACompressorPool::backward",
-+    ),
-+    f"{_MCORE}.transformer.experimental_attention_variant.csa.Compressor._overlap_transform_thd": (
-+        "CSACompressorOverlap::forward",
-+        "CSACompressorOverlap::backward",
-+    ),
++    # DSA, fused hip kernels
++    f"{_FT}.sparse_attn_forward": "DSASparseAttnHip::forward",
++    f"{_FT}.sparse_attn_fwd_indexer": "DSASparseAttnHip::forward",
++    f"{_FT}.DSA.sparse_attention_backward_wrapper": "DSASparseAttnHip::backward",
++    f"{_FT}.DSA.compactify_wrapper": "DSACompactifyHip::forward",
++    f"{_FT}.DSA.indexer_forward_wrapper": "DSAIndexerHip::forward",
++    f"{_FT}.DSA.indexer_backward_wrapper": "DSAIndexerHip::backward",
++    f"{_FT}.DSA.indexer_top_k_wrapper": "DSAIndexerTopKHip::forward",
++    f"{_FT}.DSA.sparse_indexer_score_recompute_wrapper": "DSASparseIndexerScoreRecomputeHip::forward",
++    f"{_FT}.DSA.sparse_attn_score_recompute_wrapper": "DSASparseAttnScoreRecomputeHip::forward",
++    f"{_FT}.DSA.dense_indexer_score_recompute_wrapper": "DSADenseIndexerScoreRecomputeHip::forward",
++    f"{_FT}.DSA.dense_attn_score_recompute_wrapper": "DSADenseAttnScoreRecomputeHip::forward",
++    f"{_FT}.DSA.dense_indexer_backward_wrapper": "DSADenseIndexerHip::backward",
 +
 +    # DeepSeek-V4 grouped BMM, query RMSNorm, RoPE, and Hadamard.
 +    f"{_MCORE}.transformer.experimental_attention_variant.deepseek_v4_hybrid_attention._GroupedOutputProjection.forward": "GroupedOutputProjectionBMM::forward",
@@ -912,7 +910,7 @@ index 0000000000000000000000000000000000000000..8f06bc337b7901cf5cd196a516bbfb30
 +    setattr(owner, attr, wrapped)
 +    _rebind_aliases(attr, func, annotated)
 +
-+    if owner.__name__ == _FUSED_MHC_MODULE:
++    if getattr(owner, "__name__", None) == _FUSED_MHC_MODULE:
 +        # Triton dispatch stores the original callable in this table at import time.
 +        implementations = vars(owner).get("_TRITON_IMPLS", {})
 +        for key, implementation in implementations.items():
