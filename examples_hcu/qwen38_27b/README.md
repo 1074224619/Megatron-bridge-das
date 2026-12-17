@@ -5,6 +5,7 @@
 |----------|--------|-------------------------|
 | BW1101, 32 GPUs | `qwen35_vl_27b_pretrain_32gpu_bw1101_bf16_mock_config` | BF16 Adam |
 | BW1101, 16 GPUs | `qwen35_vl_27b_sft_16gpu_bw1101_bf16_config` | BF16 Adam |
+| BW1101, 8 GPUs | `qwen35_vl_27b_sft_8gpu_bw1101_bf16_config` | BF16 Adam |
 | BW1101, 8 GPUs | `qwen35_vl_27b_peft_8gpu_bw1101_bf16_config` | BF16 Adam |
 | BW1300, 32 GPUs | `qwen35_vl_27b_pretrain_32gpu_bw1300_bf16_mock_config` | BF16 Adam |
 | BW1300, 16 GPUs | `qwen35_vl_27b_sft_16gpu_bw1300_bf16_config` | BF16 Adam |
@@ -136,7 +137,7 @@ LOCAL_CORE_PATH=${LOCAL_CORE_PATH:-/path/to/Qwen3.8-27B-core}
 ./train_qwen38_27b_sft.sh <RECIPE> <MODE> [HOSTFILE] [NODES]
 
 RECIPE: SUPPORTED_RECIPES in train_qwen38_27b_sft.sh
-MODE: dryrun or sft # 配置dryrun时不需要再跟HOSTFILE和NODES参数
+MODE: dryrun or sft # 配置dryrun或单机8卡(qwen35_vl_27b_sft_8gpu_bw1101_bf16_config)时不需要再跟HOSTFILE和NODES参数
 HOSTFILE: path to hostfile
 NODES: The number of nodes you use
 ```
