@@ -25,6 +25,8 @@ RESET="\033[0m"
 SUPPORTED_RECIPES=(
     glm53_flash_sft_16gpu_bw1101_bf16_test_config
     glm53_flash_sft_16gpu_bw1300_bf16_test_config
+    glm53_flash_sft_384gpu_bw1000_bf16_config
+    glm53_flash_sft_32gpu_bw1000_bf16_test_config
 )
 
 # Validate RECIPE argument
@@ -111,6 +113,10 @@ declare -A RECIPE_PARALLEL_CONFIG=(
 
     # BW1300 recipes
     [glm53_flash_sft_16gpu_bw1300_bf16_test_config]="1 1 16 1 1"
+
+    [glm53_flash_sft_384gpu_bw1000_bf16_config]="4 6 32 1 1"
+    
+    [glm53_flash_sft_32gpu_bw1000_bf16_test_config]="4 1 32 1 1"
 )
 
 PARALLEL_VALUES=${RECIPE_PARALLEL_CONFIG[${RECIPE}]:-}
@@ -135,6 +141,7 @@ MOE_FLEX_DISPATCHER_BACKEND=deepep
 MOE_FLEX_DISPATCHER_NUM_SMS=24
 
 MODEL_CONFIG=(
+    model.moe_megakernel_backend=null
 )
 
 # ===================================== Checkpoint & Logging Config =====================================
