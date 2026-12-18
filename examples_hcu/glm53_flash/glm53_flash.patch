@@ -82,10 +82,10 @@ index 0000000..7f64c6c
 +]
 diff --git a/src/megatron/bridge/recipes/glm5next/bw1000/glm53_flash.py b/src/megatron/bridge/recipes/glm5next/bw1000/glm53_flash.py
 new file mode 100644
-index 0000000..9b55462
+index 0000000..7e99ecf
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/glm5next/bw1000/glm53_flash.py
-@@ -0,0 +1,193 @@
+@@ -0,0 +1,202 @@
 +# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
 +# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 +# Modified by Hygon Information Technology Co., Ltd., 2026.
@@ -160,7 +160,7 @@ index 0000000..9b55462
 +    cfg.model.moe_flex_dispatcher_backend = "deepep"
 +    cfg.model.moe_flex_dispatcher_num_sms = 24
 +    if torch.version.hip is not None:
-+        cfg.model.moe_megakernel_backend = "mega_moe"
++        cfg.model.moe_megakernel_backend = None
 +    else:
 +        cfg.model.mhc_fused_backend = "cutile"
 +    cfg.model.moe_grouped_gemm = True
@@ -261,18 +261,27 @@ index 0000000..9b55462
 +def glm53_flash_sft_32gpu_bw1000_bf16_test_config() -> ConfigContainer:
 +    """GLM-5.3-Flash bounded SFT on 16 BW1000 GPUs."""
 +    cfg = glm53_flash_sft_384gpu_bw1000_bf16_config()
++    # =========================== test config ===========================
 +    cfg.model.hybrid_layer_pattern = "K-K-K-DEKEKEKEDEKE"
 +    cfg.model.num_layers = 18
 +    cfg.model.moe_layer_freq = [0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]
++    # =========================== test config ===========================
++
++    # =========================== parallel config ===========================
 +    cfg.model.tensor_model_parallel_size = 4
 +    cfg.model.sequence_parallel = True
 +    cfg.model.pipeline_model_parallel_size = 1
 +    cfg.model.expert_model_parallel_size = 32
 +    cfg.model.expert_tensor_parallel_size = 1
++    # =========================== parallel config ===========================
++
++    # =========================== train config ===========================
 +    cfg.train.global_batch_size = 32
 +    cfg.train.micro_batch_size = 1
 +    cfg.dataset.seq_length = 4096
 +    cfg.model.seq_length = 4096
++    # =========================== train config ===========================
++
 +    return cfg
 +
 +__all__ = [
@@ -919,27 +928,3 @@ index 902588e..f958f64 100644
          """
          if input_ids is None:
              raise ValueError("GLM53FlashModel requires input_ids to derive the packed token layout.")
-diff --git a/src/megatron/bridge/training/finetune.py b/src/megatron/bridge/training/finetune.py
-index 20b5b92..aa9c0d6 100644
---- a/src/megatron/bridge/training/finetune.py
-+++ b/src/megatron/bridge/training/finetune.py
-@@ -17,7 +17,7 @@ from megatron.bridge.training.config import ConfigContainer
- from megatron.bridge.training.forward_step_func_types import ForwardStepCallable
- from megatron.bridge.training.pretrain import pretrain
- from megatron.bridge.utils.decorators import experimental_fn
--
-+import os
- 
- @experimental_fn
- def finetune(
-@@ -47,6 +47,10 @@ def finetune(
-         This is an experimental API and is subject to change in backwards
-         incompatible ways without notice.
-     """
-+    if os.environ.get("GLM53_RANDOM_INIT", "0") == "1":
-+        config._checkpoint_load_required = False
-+        return pretrain(config, forward_step_func, callbacks=callbacks)
-+
-     assert config.checkpoint.pretrained_checkpoint is not None or config.checkpoint.load is not None, (
-         "Finetuning requires a loading from a pretrained checkpoint or resuming from a checkpoint"
-     )
