@@ -25,6 +25,7 @@ RESET="\033[0m"
 
 # supported recipes
 SUPPORTED_RECIPES=(
+    qwen35_vl_27b_sft_8gpu_bw1101_bf16_config
     qwen35_vl_27b_sft_16gpu_bw1101_bf16_config
     qwen35_vl_27b_sft_16gpu_bw1300_bf16_config
 )
@@ -74,7 +75,9 @@ fi
 # because --node_rank must stay literal until it is evaluated on the
 # remote host, where mpirun sets OMPI_COMM_WORLD_RANK.
 HOSTFILE_SLOTS=${CURRENT_DIR}/hostfile_slots
-grep -ve '^[[:space:]]*$' ${HOSTFILE} | sed -n "1,${NNODES}p" | awk '{print $1" slots=1"}' > ${HOSTFILE_SLOTS}
+if [[ -n ${HOSTFILE} ]]; then
+    grep -ve '^[[:space:]]*$' ${HOSTFILE} | sed -n "1,${NNODES}p" | awk '{print $1" slots=1"}' > ${HOSTFILE_SLOTS}
+fi
 WORLD_GPUS=$((NNODES * GPUS))
 
 # ===================================== Data Config =====================================
@@ -92,7 +95,7 @@ DATA_CONFIG=(
 )
 
 # ===================================== Train Config =====================================
-TRAIN_ITERS=100
+TRAIN_ITERS=${TRAIN_ITERS:-100}
 
 TRAIN_CONFIG=(
     train.train_iters=${TRAIN_ITERS}
@@ -114,6 +117,7 @@ OPTIMIZER_CONFIG=(
 # Add every new recipe here so its topology is explicit.
 declare -A RECIPE_PARALLEL_CONFIG=(
     # BW1101 recipes
+    [qwen35_vl_27b_sft_8gpu_bw1101_bf16_config]="4 2 1"
     [qwen35_vl_27b_sft_16gpu_bw1101_bf16_config]="4 4 1"
 
     # BW1300 recipes

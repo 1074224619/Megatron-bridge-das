@@ -1,0 +1,31 @@
+diff --git a/src/megatron/bridge/training/initialize.py b/src/megatron/bridge/training/initialize.py
+index 3dc264f6d3..c021aa12b0 100644
+--- a/src/megatron/bridge/training/initialize.py
++++ b/src/megatron/bridge/training/initialize.py
+@@ -147,10 +147,23 @@ def initialize_megatron(
+         use_inprocess_restart=use_inprocess_restart,
+     )
+ 
+-    # Compile dataset helpers after distributed initialization
+-    # Use local rank to ensure each node compiles independently (multi-node without shared filesystem)
++    # Compile dataset helpers after distributed initialization.
++    # Stage 1: global rank 0 compiles first so multi-node jobs on a shared filesystem
++    # (e.g. NFS) never race when linking helpers_cpp.so concurrently.
++    # Stage 2: remaining nodes' local rank 0 run make (no-op on shared FS, compiles on local FS).
+     if torch.distributed.is_initialized():
+-        if get_local_rank_preinit() == 0:
++        if torch.distributed.get_rank() == 0:
++            start_time = time.time()
++            print("> compiling dataset index builder ...")
++            compile_helpers()
++            print(
++                ">>> done with dataset index builder. Compilation time: {:.3f} seconds".format(
++                    time.time() - start_time
++                ),
++                flush=True,
++            )
++        torch.distributed.barrier()
++        if get_local_rank_preinit() == 0 and torch.distributed.get_rank() != 0:
+             start_time = time.time()
+             print("> compiling dataset index builder ...")
+             compile_helpers()

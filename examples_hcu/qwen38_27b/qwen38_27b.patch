@@ -1,14 +1,15 @@
 diff --git a/src/megatron/bridge/recipes/qwen_vl/__init__.py b/src/megatron/bridge/recipes/qwen_vl/__init__.py
-index 86f5b463fa5144b1d7f49777c00e2ae6b55e7136..a0db933394cc1ece53926fd6d79709473f70b210 100644
+index 86f5b463fa5144b1d7f49777c00e2ae6b55e7136..8773e8badac24b1d86f784dccfa5dea3dd025bbb 100644
 --- a/src/megatron/bridge/recipes/qwen_vl/__init__.py
 +++ b/src/megatron/bridge/recipes/qwen_vl/__init__.py
-@@ -28,6 +28,20 @@ from .gb300.qwen35_vl import (
+@@ -28,6 +28,21 @@ from .gb300.qwen35_vl import (
      qwen35_vl_397b_a17b_pretrain_config,
  )
  
 +# Qwen3.5-VL BW1101 models
 +from .bw1101.qwen38_vl import (
 +    qwen35_vl_27b_pretrain_32gpu_bw1101_bf16_mock_config,
++    qwen35_vl_27b_sft_8gpu_bw1101_bf16_config,
 +    qwen35_vl_27b_sft_16gpu_bw1101_bf16_config,
 +    qwen35_vl_27b_peft_8gpu_bw1101_bf16_config,
 +)
@@ -23,7 +24,7 @@ index 86f5b463fa5144b1d7f49777c00e2ae6b55e7136..a0db933394cc1ece53926fd6d7970947
  # Qwen3-VL models
  from .qwen3_vl import (
      qwen3_vl_8b_peft_config,
-@@ -87,6 +101,8 @@ __all__ = [
+@@ -87,6 +102,8 @@ __all__ = [
      # Qwen3.5-VL pretrain configs
      "qwen35_vl_9b_pretrain_mock_config",
      "qwen35_vl_27b_pretrain_16gpu_gb200_bf16_mock_config",
@@ -32,16 +33,17 @@ index 86f5b463fa5144b1d7f49777c00e2ae6b55e7136..a0db933394cc1ece53926fd6d7970947
      "qwen35_vl_35b_a3b_pretrain_config",
      "qwen35_vl_35b_a3b_pretrain_8gpu_gb300_fp8mx_library_config",
      "qwen35_vl_35b_a3b_pretrain_16gpu_gb300_bf16_config",
-@@ -100,6 +116,8 @@ __all__ = [
+@@ -100,6 +117,9 @@ __all__ = [
      "qwen35_vl_4b_sft_config",
      "qwen35_vl_9b_sft_config",
      "qwen35_vl_27b_sft_config",
++    "qwen35_vl_27b_sft_8gpu_bw1101_bf16_config",
 +    "qwen35_vl_27b_sft_16gpu_bw1101_bf16_config",
 +    "qwen35_vl_27b_sft_16gpu_bw1300_bf16_config",
      # Qwen3.5-VL SFT configs — MoE
      "qwen35_vl_35b_a3b_sft_config",
      "qwen35_vl_35b_a3b_sft_8gpu_gb200_bf16_functional_config",
-@@ -114,6 +132,8 @@ __all__ = [
+@@ -114,6 +134,8 @@ __all__ = [
      "qwen35_vl_4b_peft_config",
      "qwen35_vl_9b_peft_config",
      "qwen35_vl_27b_peft_config",
@@ -52,10 +54,10 @@ index 86f5b463fa5144b1d7f49777c00e2ae6b55e7136..a0db933394cc1ece53926fd6d7970947
      "qwen35_vl_35b_a3b_peft_8gpu_gb200_bf16_functional_config",
 diff --git a/src/megatron/bridge/recipes/qwen_vl/bw1101/__init__.py b/src/megatron/bridge/recipes/qwen_vl/bw1101/__init__.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..93328747e89273008fe8006068ef1cf373216da6
+index 0000000000000000000000000000000000000000..738f8f46447061e0ae7db12a49e044d6b2b92873
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/qwen_vl/bw1101/__init__.py
-@@ -0,0 +1,26 @@
+@@ -0,0 +1,28 @@
 +# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
 +# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 +#
@@ -72,6 +74,7 @@ index 0000000000000000000000000000000000000000..93328747e89273008fe8006068ef1cf3
 +# limitations under the License.
 +from megatron.bridge.recipes.qwen_vl.bw1101.qwen38_vl import (
 +    qwen35_vl_27b_pretrain_32gpu_bw1101_bf16_mock_config,
++    qwen35_vl_27b_sft_8gpu_bw1101_bf16_config,
 +    qwen35_vl_27b_sft_16gpu_bw1101_bf16_config,
 +    qwen35_vl_27b_peft_8gpu_bw1101_bf16_config,
 +)
@@ -79,15 +82,16 @@ index 0000000000000000000000000000000000000000..93328747e89273008fe8006068ef1cf3
 +
 +__all__ = [
 +    "qwen35_vl_27b_pretrain_32gpu_bw1101_bf16_mock_config",
++    "qwen35_vl_27b_sft_8gpu_bw1101_bf16_config",
 +    "qwen35_vl_27b_sft_16gpu_bw1101_bf16_config",
 +    "qwen35_vl_27b_peft_8gpu_bw1101_bf16_config",
 +]
 diff --git a/src/megatron/bridge/recipes/qwen_vl/bw1101/qwen38_vl.py b/src/megatron/bridge/recipes/qwen_vl/bw1101/qwen38_vl.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..0284379a60771060ac0de3b3aced1bb142a3c436
+index 0000000000000000000000000000000000000000..72b0f91c58114d1b5b6a28e9a5fe3a573b8a0921
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/qwen_vl/bw1101/qwen38_vl.py
-@@ -0,0 +1,99 @@
+@@ -0,0 +1,140 @@
 +# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
 +# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 +# Modified by Hygon Information Technology Co., Ltd., 2026.
@@ -137,6 +141,46 @@ index 0000000000000000000000000000000000000000..0284379a60771060ac0de3b3aced1bb1
 +    return cfg
 +
 +
++def qwen35_vl_27b_sft_8gpu_bw1101_bf16_config() -> ConfigContainer:
++    """Return the BW1101 entry point for Qwen3.8-VL 27B full SFT (eight accelerators)."""
++    cfg = qwen35_vl_27b_sft_16gpu_h100_bf16_config()
++
++    # =========================== checkpoint config ===========================
++    cfg.checkpoint.load_optim = False
++    cfg.checkpoint.load_rng = False
++    cfg.checkpoint.save_optim = False
++    cfg.checkpoint.save_rng = False
++    # =========================== checkpoint config ===========================
++
++    # =========================== logger config ===========================
++    cfg.logger.log_interval = 1
++    cfg.logger.log_throughput = True
++    cfg.logger.logging_level = 40
++    # =========================== logger config ===========================
++
++    # =========================== model config ===========================
++    cfg.model.tensor_model_parallel_size = 4
++    cfg.model.pipeline_model_parallel_size = 2
++    cfg.model.recompute_granularity = "full"
++    cfg.model.recompute_method = "uniform"
++    cfg.model.recompute_num_layers = 1
++    cfg.model.recompute_modules = None
++    cfg.model.vision_recompute_granularity = None
++    # =========================== model config ===========================
++
++    # =========================== train config ===========================
++    cfg.train.micro_batch_size = 1
++    cfg.train.global_batch_size = 8
++    # =========================== train config ===========================
++
++    # =========================== ddp config ===========================
++    cfg.ddp.average_in_collective = False
++    cfg.ddp.bucket_size = 40000000
++    # =========================== ddp config ===========================
++
++    return cfg
++
++
 +def qwen35_vl_27b_sft_16gpu_bw1101_bf16_config() -> ConfigContainer:
 +    """Return the BW1101 entry point for Qwen3.8-VL 27B full SFT (sixteen accelerators)."""
 +    cfg = qwen35_vl_27b_sft_16gpu_h100_bf16_config()
@@ -163,7 +207,7 @@ index 0000000000000000000000000000000000000000..0284379a60771060ac0de3b3aced1bb1
 +
 +
 +def qwen35_vl_27b_peft_8gpu_bw1101_bf16_config() -> ConfigContainer:
-+    """Return the BW1101 entry point for Qwen3.8-VL 27B LoRA (four accelerators)."""
++    """Return the BW1101 entry point for Qwen3.8-VL 27B LoRA (eight accelerators)."""
 +    cfg = qwen35_vl_27b_peft_2gpu_h100_bf16_config()
 +
 +    # =========================== checkpoint config ===========================
@@ -184,6 +228,7 @@ index 0000000000000000000000000000000000000000..0284379a60771060ac0de3b3aced1bb1
 +
 +__all__ = [
 +    "qwen35_vl_27b_pretrain_32gpu_bw1101_bf16_mock_config",
++    "qwen35_vl_27b_sft_8gpu_bw1101_bf16_config",
 +    "qwen35_vl_27b_sft_16gpu_bw1101_bf16_config",
 +    "qwen35_vl_27b_peft_8gpu_bw1101_bf16_config",
 +]
@@ -221,7 +266,7 @@ index 0000000000000000000000000000000000000000..188f43917e3898f2992924f098f76781
 +]
 diff --git a/src/megatron/bridge/recipes/qwen_vl/bw1300/qwen38_vl.py b/src/megatron/bridge/recipes/qwen_vl/bw1300/qwen38_vl.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..b73640d871d994b9e57b2ec383a073b573f5948e
+index 0000000000000000000000000000000000000000..78aa42f5bfc34713af61022bbebb769b3fd9d2cc
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/qwen_vl/bw1300/qwen38_vl.py
 @@ -0,0 +1,65 @@
