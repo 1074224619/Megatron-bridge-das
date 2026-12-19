@@ -1,6 +1,6 @@
 #!/bin/bash
 # ==============================================================================
-# Qwen3.5-35B-A3B TEXT-ONLY pretrain smoke test (mpirun + torchrun)
+# Qwen3.5 TEXT-ONLY pretrain smoke test (mpirun + torchrun)
 # ==============================================================================
 
 set -euo pipefail
@@ -33,6 +33,8 @@ SUPPORTED_RECIPES=(
     qwen35_text_9b_pretrain_8gpu_bw1000_bf16_config
     qwen35_text_27b_pretrain_8gpu_bw1000_bf16_config
     qwen35_text_35b_a3b_pretrain_32gpu_bw1000_bf16_config
+    qwen35_text_122b_a10b_pretrain_128gpu_bw1000_bf16_config
+    qwen35_text_397b_a17b_pretrain_384gpu_bw1000_bf16_config
     qwen35_text_0_8b_pretrain_8gpu_bw1100_bf16_config
     qwen35_text_2b_pretrain_8gpu_bw1100_bf16_config
     qwen35_text_4b_pretrain_8gpu_bw1100_bf16_config
@@ -42,8 +44,8 @@ SUPPORTED_RECIPES=(
 )
 
 # Validate RECIPE argument
-if [[ -z ${RECIPE} ]]; then
-    echo -e "${RED}ERROR: missing recipe argument.${RESET}"
+if [[ -z ${RECIPE} || ! " ${SUPPORTED_RECIPES[*]} " == *" ${RECIPE} "* ]]; then
+    echo -e "${RED}ERROR: missing or unsupported recipe argument.${RESET}"
     echo -e "${YELLOW}Supported recipes:${RESET}"
     printf "  - %s\n" "${SUPPORTED_RECIPES[@]}"
     echo ""
@@ -95,7 +97,11 @@ fi
 WORLD_GPUS=$((NNODES * GPUS))
 
 # ===================================== Data Config =====================================
-SEQ_LENGTH=4096
+case "${RECIPE}" in
+    qwen35_text_122b_a10b_pretrain_128gpu_bw1000_*) SEQ_LENGTH=6144; GLOBAL_BATCH_SIZE=320; TRAIN_ITERS=6 ;;
+    qwen35_text_397b_a17b_pretrain_384gpu_bw1000_*) SEQ_LENGTH=4096; GLOBAL_BATCH_SIZE=512; TRAIN_ITERS=6 ;;
+    *) SEQ_LENGTH=4096; GLOBAL_BATCH_SIZE=64; TRAIN_ITERS=50 ;;
+esac
 # dataset.blend=null selects the in-memory mock GPT dataset.
 DATASET_BLEND=null
 
@@ -105,8 +111,6 @@ DATA_CONFIG=(
 )
 
 # ===================================== Train Config =====================================
-TRAIN_ITERS=50
-GLOBAL_BATCH_SIZE=64
 MICRO_BATCH_SIZE=1
 
 TRAIN_CONFIG=(
@@ -138,6 +142,8 @@ case "${SIZE}" in
     4b|9b)    TP_DEFAULT=2; PP_DEFAULT=1; EP_DEFAULT=1 ;;
     27b)      TP_DEFAULT=4; PP_DEFAULT=2; EP_DEFAULT=1 ;;
     35b_a3b)  TP_DEFAULT=1; PP_DEFAULT=4; EP_DEFAULT=8 ;;
+    122b_a10b) TP_DEFAULT=4; PP_DEFAULT=4; EP_DEFAULT=16 ;;
+    397b_a17b) TP_DEFAULT=4; PP_DEFAULT=6; EP_DEFAULT=32 ;;
     *)  echo -e "${RED}ERROR: unknown model size '${SIZE}' in ${RECIPE}.${RESET}"; exit 1 ;;
 esac
 if [[ ${PLATFORM} == bw1100 ]]; then
