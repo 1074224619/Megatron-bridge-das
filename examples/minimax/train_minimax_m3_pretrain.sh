@@ -27,6 +27,7 @@ RESET="\033[0m"
 SUPPORTED_RECIPES=(
     minimax_m3_10layer_pretrain_16gpu_bw1100_bf16_test_config
     minimax_m3_pretrain_16gpu_bw1000_bf16_test_config
+    minimax_m3_pretrain_384gpu_bw1000_bf16_config
 )
 
 # Validate RECIPE argument
@@ -89,7 +90,7 @@ DATA_CONFIG=(
 
 # ===================================== Train Config =====================================
 TRAIN_ITERS=1000000
-GLOBAL_BATCH_SIZE=2048
+GLOBAL_BATCH_SIZE=512
 MICRO_BATCH_SIZE=1
 
 TRAIN_CONFIG=(
@@ -110,6 +111,7 @@ OPTIMIZER_CONFIG=(
 # launcher's original TP1/PP1/EP4. TP/PP/EP stay overridable from the
 # environment.
 case "${RECIPE}" in
+    minimax_m3_pretrain_384gpu_bw1000_bf16_config)     TP_DEFAULT=4; PP_DEFAULT=6; EP_DEFAULT=32 ;;
     minimax_m3_10layer_*) TP_DEFAULT=1; PP_DEFAULT=2; EP_DEFAULT=8 ;;
     *_bw1000_*)           TP_DEFAULT=1; PP_DEFAULT=1; EP_DEFAULT=4 ;;
     *)  echo -e "${RED}ERROR: no parallel defaults for recipe '${RECIPE}'.${RESET}"; exit 1 ;;
@@ -119,11 +121,8 @@ PP=${PP:-${PP_DEFAULT}}
 EP=${EP:-${EP_DEFAULT}}
 ETP=${ETP:-1}
 CP=${CP:-1}
-GLOBAL_BATCH_SIZE=256
 
 PARALLEL_CONFIG=(
-    train.global_batch_size=${GLOBAL_BATCH_SIZE}
-    train.exit_interval=30
     model.tensor_model_parallel_size=${TP}
     model.pipeline_model_parallel_size=${PP}
     model.expert_model_parallel_size=${EP}

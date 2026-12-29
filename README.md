@@ -46,6 +46,6 @@ Third-Party components and their source attribution are documented in [THIRD_PAR
 |MiniMax               | MiniMax-M3            | ✓          |       |      |[pretrain](docs/models/minimax/minimax-m3.md)|
 |Qwen2.5-VL            | Qwen2.5-VL-3B/7B/32B/72B|          | ✓     |      |[sft](docs/models/qwen/qwen2.5-vl.md)|
 |Qwen3-VL              | Qwen3-VL-8B/30B-A3B/32B| ✓          | ✓     |      |[pretrain](docs/models/qwen/qwen3-vl.md)/[sft](docs/models/qwen/qwen3-vl.md)|
-|Qwen3.5-text          | Qwen3.5-2B/4B/9B/27B/35B|✓         |       |      |[pretrain](docs/models/qwen/qwen3.5-text_pretrain.md)|
+|Qwen3.5-text          | Qwen3.5-2B/4B/9B/27B/35B/122B/397B|✓         |       |      |[pretrain](docs/models/qwen/qwen3.5-text_pretrain.md)|
 |Qwen3.5-vl            | Qwen3.5-2B/4B/9B/27B/35B| ✓        |       |      |[pretrain](docs/models/qwen/qwen35-vl_pretrain.md)|
 |Qwen3.8               | Qwen3.8-2.4T-A95B     | ✓          |       |      |[pretrain](docs/models/qwen/qwen3.8-2.4t-a95b.md)|

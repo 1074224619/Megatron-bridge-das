@@ -14,6 +14,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import os
+
 import torch
 
 from megatron.bridge import AutoBridge
@@ -34,18 +36,58 @@ MINIMAX_M3_HF_PATH = "MiniMaxAI/MiniMax-M3"
 
 
 def minimax_m3_pretrain_16gpu_bw1000_bf16_test_config() -> ConfigContainer:
-    
+    """Original two-layer BW1000 smoke test."""
+    cfg = _minimax_m3_config()
+    cfg.model.num_layers = 2
+    cfg.model.moe_layer_freq = 1
+    cfg.model.moe_flex_dispatcher_backend = "hybridep"
+    cfg.model.moe_flex_dispatcher_num_sms = 16
+    cfg.model.moe_permute_fusion_into_hybridep = False
+    cfg.model.recompute_granularity = "selective"
+    cfg.model.recompute_modules = ["moe_act"]
+    return cfg
+
+
+def minimax_m3_pretrain_384gpu_bw1000_bf16_config() -> ConfigContainer:
+    """60-layer BW1000 text benchmark on 48 nodes, TP4/PP6/EP32."""
+    cfg = _minimax_m3_config()
+    if cfg.model.num_layers != 60:
+        raise ValueError(f"Expected a 60-layer MiniMax-M3 text config, got {cfg.model.num_layers} layers")
+    cfg.model.moe_layer_freq = [0] * 3 + [1] * 57
+    cfg.model.tensor_model_parallel_size = 4
+    cfg.model.pipeline_model_parallel_size = 6
+    cfg.model.expert_model_parallel_size = 32
+    cfg.model.overlap_p2p_comm = False
+    cfg.model.moe_flex_dispatcher_backend = "deepep"
+    cfg.model.moe_flex_dispatcher_num_sms = 24
+    cfg.model.moe_router_dtype = "fp32"
+    cfg.model.moe_router_force_load_balancing = True
+    cfg.model.moe_router_fusion = True
+    cfg.model.moe_router_pre_softmax = True
+    cfg.model.moe_router_load_balancing_type = "seq_aux_loss"
+    cfg.model.cross_entropy_loss_fusion = False
+    cfg.model.cross_entropy_fusion_impl = "native"
+    cfg.model.recompute_granularity = None
+    cfg.model.recompute_modules = None
+    cfg.model.seq_length = cfg.dataset.seq_length = 6144
+    cfg.dataset.num_workers = 0
+    cfg.train.train_iters = 6
+    cfg.train.global_batch_size = 512
+    cfg.validation.eval_interval = 0
+    cfg.validation.eval_iters = 0
+    cfg.scheduler.lr_warmup_iters = 1
+    cfg.scheduler.lr_decay_iters = cfg.train.train_iters
+    cfg.logger.log_interval = 1
+    return cfg
+
+
+def _minimax_m3_config() -> ConfigContainer:
     cfg = _pretrain_common()
-    
-    vlm_provider = AutoBridge.from_hf_pretrained(MINIMAX_M3_HF_PATH, trust_remote_code=True).to_megatron_provider(
+    hf_path = os.getenv("LOCAL_HF_PATH") or MINIMAX_M3_HF_PATH
+    vlm_provider = AutoBridge.from_hf_pretrained(hf_path, trust_remote_code=True).to_megatron_provider(
         load_weights=False
     )
     cfg.model = vlm_provider.to_text_provider()
-
-    # ========== test config ==========
-    cfg.model.num_layers = 2
-    cfg.model.moe_layer_freq = 1
-    # ========== test config ==========
 
     # Parallelism
     cfg.model.tensor_model_parallel_size = 2
@@ -59,7 +101,6 @@ def minimax_m3_pretrain_16gpu_bw1000_bf16_test_config() -> ConfigContainer:
     cfg.model.seq_length = 4096
     cfg.model.params_dtype = torch.bfloat16
 
-    # 60 layers split evenly across 4 stages
     cfg.model.account_for_embedding_in_pipeline_split = False
     cfg.model.account_for_loss_in_pipeline_split = False
     cfg.model.num_layers_in_first_pipeline_stage = None
@@ -69,18 +110,12 @@ def minimax_m3_pretrain_16gpu_bw1000_bf16_test_config() -> ConfigContainer:
     cfg.model.attention_backend = None
 
     cfg.model.moe_token_dispatcher_type = "flex"
-    cfg.model.moe_flex_dispatcher_backend = "hybridep"
-    cfg.model.moe_flex_dispatcher_num_sms = 16
-    cfg.model.moe_permute_fusion_into_hybridep = False
     cfg.model.moe_grouped_gemm = True
     cfg.model.moe_permute_fusion = True
     cfg.model.moe_router_force_load_balancing = False
     cfg.model.cross_entropy_loss_fusion = True
     cfg.model.cross_entropy_fusion_impl = "te"
 
-    # Memory saving: recompute the MoE activation function only
-    cfg.model.recompute_granularity = "selective"
-    cfg.model.recompute_modules = ["moe_act"]
     cfg.model.recompute_method = None
     cfg.model.recompute_num_layers = None
     cfg.model.cuda_graph_impl = "none"
@@ -147,4 +182,5 @@ def minimax_m3_pretrain_16gpu_bw1000_bf16_test_config() -> ConfigContainer:
 
 __all__ = [
     "minimax_m3_pretrain_16gpu_bw1000_bf16_test_config",
+    "minimax_m3_pretrain_384gpu_bw1000_bf16_config",
 ]

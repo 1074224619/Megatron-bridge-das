@@ -1,6 +1,6 @@
 #!/bin/bash
 # ==============================================================================
-# Qwen3.5-35B-A3B TEXT-ONLY pretrain smoke test (mpirun + torchrun)
+# Qwen3.5 TEXT-ONLY pretrain smoke test (mpirun + torchrun)
 # ==============================================================================
 
 set -euo pipefail
@@ -12,7 +12,7 @@ BRIDGE_ENV_SCRIPT="${BRIDGE_ENV_SCRIPT:-${MEGATRON_PATH}/env/env.sh}" # cluster 
 PORT=${PORT:-12345} # Set the SSH port by running /usr/sbin/sshd -p <port> inside the Docker container on each node. For example: /usr/sbin/sshd -p 12345
 export LOCAL_HF_PATH=${LOCAL_HF_PATH:-/path/to/Qwen3.5-35B-A3B}
 export NVTE_USE_HIPBLASLT_GROUPEDGEMM=1
-export GPU_MAX_HW_QUEUES=4
+export GPU_MAX_HW_QUEUES=10
 
 # ===================================== Launch Mode =====================================
 RECIPE=${1:-}
@@ -33,6 +33,8 @@ SUPPORTED_RECIPES=(
     qwen35_text_9b_pretrain_8gpu_bw1000_bf16_config
     qwen35_text_27b_pretrain_8gpu_bw1000_bf16_config
     qwen35_text_35b_a3b_pretrain_32gpu_bw1000_bf16_config
+    qwen35_text_122b_a10b_pretrain_128gpu_bw1000_bf16_config
+    qwen35_text_397b_a17b_pretrain_384gpu_bw1000_bf16_config
     qwen35_text_0_8b_pretrain_8gpu_bw1100_bf16_config
     qwen35_text_2b_pretrain_8gpu_bw1100_bf16_config
     qwen35_text_4b_pretrain_8gpu_bw1100_bf16_config
@@ -42,8 +44,8 @@ SUPPORTED_RECIPES=(
 )
 
 # Validate RECIPE argument
-if [[ -z ${RECIPE} ]]; then
-    echo -e "${RED}ERROR: missing recipe argument.${RESET}"
+if [[ -z ${RECIPE} || ! " ${SUPPORTED_RECIPES[*]} " == *" ${RECIPE} "* ]]; then
+    echo -e "${RED}ERROR: missing or unsupported recipe argument.${RESET}"
     echo -e "${YELLOW}Supported recipes:${RESET}"
     printf "  - %s\n" "${SUPPORTED_RECIPES[@]}"
     echo ""
@@ -95,7 +97,22 @@ fi
 WORLD_GPUS=$((NNODES * GPUS))
 
 # ===================================== Data Config =====================================
-SEQ_LENGTH=4096
+case "${RECIPE}" in
+    qwen35_text_0_8b_pretrain_8gpu_bw1000_bf16_config) SEQ_LENGTH=4096; GLOBAL_BATCH_SIZE=64; TRAIN_ITERS=10; TP_DEFAULT=1; CONTEXT_PARALLEL=1; PP_DEFAULT=1; EP_DEFAULT=1 ;;
+    qwen35_text_2b_pretrain_8gpu_bw1000_bf16_config) SEQ_LENGTH=4096; GLOBAL_BATCH_SIZE=64; TRAIN_ITERS=10; TP_DEFAULT=1; CONTEXT_PARALLEL=1; PP_DEFAULT=1; EP_DEFAULT=1 ;;
+    qwen35_text_4b_pretrain_8gpu_bw1000_bf16_config) SEQ_LENGTH=4096; GLOBAL_BATCH_SIZE=64; TRAIN_ITERS=10; TP_DEFAULT=2; CONTEXT_PARALLEL=1; PP_DEFAULT=1; EP_DEFAULT=1 ;;
+    qwen35_text_9b_pretrain_8gpu_bw1000_bf16_config) SEQ_LENGTH=4096; GLOBAL_BATCH_SIZE=64; TRAIN_ITERS=10; TP_DEFAULT=2; CONTEXT_PARALLEL=1; PP_DEFAULT=1; EP_DEFAULT=1 ;;
+    qwen35_text_27b_pretrain_8gpu_bw1000_bf16_config) SEQ_LENGTH=8192; GLOBAL_BATCH_SIZE=128; TRAIN_ITERS=10; TP_DEFAULT=4; CONTEXT_PARALLEL=1; PP_DEFAULT=4; EP_DEFAULT=1 ;;
+    qwen35_text_35b_a3b_pretrain_32gpu_bw1000_bf16_config) SEQ_LENGTH=4096; GLOBAL_BATCH_SIZE=64; TRAIN_ITERS=10; TP_DEFAULT=1; CONTEXT_PARALLEL=1; PP_DEFAULT=4; EP_DEFAULT=8 ;;
+    qwen35_text_122b_a10b_pretrain_128gpu_bw1000_bf16_config) SEQ_LENGTH=6144; GLOBAL_BATCH_SIZE=320; TRAIN_ITERS=6; TP_DEFAULT=4; CONTEXT_PARALLEL=1; PP_DEFAULT=4; EP_DEFAULT=16 ;;
+    qwen35_text_397b_a17b_pretrain_384gpu_bw1000_bf16_config) SEQ_LENGTH=4096; GLOBAL_BATCH_SIZE=512; TRAIN_ITERS=6; TP_DEFAULT=4; CONTEXT_PARALLEL=1; PP_DEFAULT=6; EP_DEFAULT=32 ;;
+    qwen35_text_0_8b_pretrain_8gpu_bw1100_bf16_config) SEQ_LENGTH=4096; GLOBAL_BATCH_SIZE=64; TRAIN_ITERS=10; TP_DEFAULT=1; CONTEXT_PARALLEL=1; PP_DEFAULT=1; EP_DEFAULT=1 ;;
+    qwen35_text_2b_pretrain_8gpu_bw1100_bf16_config) SEQ_LENGTH=4096; GLOBAL_BATCH_SIZE=64; TRAIN_ITERS=10; TP_DEFAULT=1; CONTEXT_PARALLEL=1; PP_DEFAULT=1; EP_DEFAULT=1 ;;
+    qwen35_text_4b_pretrain_8gpu_bw1100_bf16_config) SEQ_LENGTH=4096; GLOBAL_BATCH_SIZE=64; TRAIN_ITERS=10; TP_DEFAULT=1; CONTEXT_PARALLEL=1; PP_DEFAULT=1; EP_DEFAULT=1 ;;
+    qwen35_text_9b_pretrain_8gpu_bw1100_bf16_config) SEQ_LENGTH=4096; GLOBAL_BATCH_SIZE=64; TRAIN_ITERS=10; TP_DEFAULT=1; CONTEXT_PARALLEL=1; PP_DEFAULT=1; EP_DEFAULT=1 ;;
+    qwen35_text_27b_pretrain_8gpu_bw1100_bf16_config) SEQ_LENGTH=4096; GLOBAL_BATCH_SIZE=64; TRAIN_ITERS=10; TP_DEFAULT=2; CONTEXT_PARALLEL=1; PP_DEFAULT=2; EP_DEFAULT=1 ;;
+    qwen35_text_35b_a3b_pretrain_16gpu_bw1100_bf16_config) SEQ_LENGTH=4096; GLOBAL_BATCH_SIZE=64; TRAIN_ITERS=10; TP_DEFAULT=1; CONTEXT_PARALLEL=1; PP_DEFAULT=1; EP_DEFAULT=8 ;;
+esac
 # dataset.blend=null selects the in-memory mock GPT dataset.
 DATASET_BLEND=null
 
@@ -105,8 +122,6 @@ DATA_CONFIG=(
 )
 
 # ===================================== Train Config =====================================
-TRAIN_ITERS=50
-GLOBAL_BATCH_SIZE=64
 MICRO_BATCH_SIZE=1
 
 TRAIN_CONFIG=(
@@ -121,32 +136,6 @@ OPTIMIZER_CONFIG=(
 )
 
 # ===================================== Parallel Config =====================================
-# Parse the size and platform from the recipe name:
-#   qwen35_text_<size-slug>_pretrain_<N>gpu_<platform>_bf16_config
-SIZE=$(echo "${RECIPE}" | sed -n 's/^qwen35_text_\([0-9][0-9a-z_]*[0-9a-z]\)_pretrain_.*/\1/p')
-PLATFORM=$(echo "${RECIPE}" | sed -n 's/^.*_\(bw[0-9]\{4\}\)_bf16_config$/\1/p')
-if [[ -z ${SIZE} || -z ${PLATFORM} ]]; then
-    echo -e "${RED}ERROR: cannot parse size/platform from recipe '${RECIPE}'.${RESET}"
-    exit 1
-fi
-
-# Per-size defaults; the 144 GB bw1100 cards fit narrower TP/PP than bw1000
-# for the same model. Every value stays overridable from the environment
-# (TENSOR_PARALLEL / PIPELINE_PARALLEL / EXPERT_PARALLEL).
-case "${SIZE}" in
-    0_8b|2b)  TP_DEFAULT=1; PP_DEFAULT=1; EP_DEFAULT=1 ;;
-    4b|9b)    TP_DEFAULT=2; PP_DEFAULT=1; EP_DEFAULT=1 ;;
-    27b)      TP_DEFAULT=4; PP_DEFAULT=2; EP_DEFAULT=1 ;;
-    35b_a3b)  TP_DEFAULT=1; PP_DEFAULT=4; EP_DEFAULT=8 ;;
-    *)  echo -e "${RED}ERROR: unknown model size '${SIZE}' in ${RECIPE}.${RESET}"; exit 1 ;;
-esac
-if [[ ${PLATFORM} == bw1100 ]]; then
-    case "${SIZE}" in
-        4b|9b)   TP_DEFAULT=1 ;;
-        27b)     TP_DEFAULT=2 ;;
-        35b_a3b) PP_DEFAULT=1 ;;
-    esac
-fi
 TP="${TENSOR_PARALLEL:-${TP_DEFAULT}}"
 PP="${PIPELINE_PARALLEL:-${PP_DEFAULT}}"
 EP="${EXPERT_PARALLEL:-${EP_DEFAULT}}"
@@ -160,6 +149,10 @@ PARALLEL_CONFIG=(
     model.expert_tensor_parallel_size=${ETP}
     model.context_parallel_size=${CP}
 )
+
+if [[ ${RECIPE} == qwen35_text_27b_pretrain_8gpu_bw1000_bf16_config ]]; then
+    PARALLEL_CONFIG+=(model.num_layers_in_first_pipeline_stage=17 model.num_layers_in_last_pipeline_stage=11)
+fi
 
 # ===================================== Model Config =====================================
 MODEL_CONFIG=(
@@ -196,9 +189,9 @@ CKPT_AND_LOGGING_CONFIG=(
 # ===================================== Profiler Config =====================================
 PROFILING_CONFIG=(
     profiling.use_pytorch_profiler=true
-    profiling.profile_ranks=[0,4]
-    profiling.profile_step_start=10
-    profiling.profile_step_end=11
+    profiling.profile_ranks=[0,$(( WORLD_GPUS - 1 ))]
+    profiling.profile_step_start=5
+    profiling.profile_step_end=6
     profiling.pytorch_profiler_collect_callstack=true
 )
 

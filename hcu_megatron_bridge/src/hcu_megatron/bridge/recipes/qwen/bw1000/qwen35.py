@@ -92,17 +92,13 @@ _QWEN35_TEXT_SPECS = {
         global_batch_size=512, moe=True,
     ),
     "122b_a10b": _Qwen35TextSpec(
-        size="122b_a10b", hf_default="Qwen/Qwen3.5-122B-A10B", world_gpus=32,
-        tensor_model_parallel_size=4, pipeline_model_parallel_size=2, expert_model_parallel_size=4,
-        global_batch_size=512, moe=True,
+        size="122b_a10b", hf_default="Qwen/Qwen3.5-122B-A10B", world_gpus=128,
+        tensor_model_parallel_size=4, pipeline_model_parallel_size=4, expert_model_parallel_size=16,
+        global_batch_size=320, moe=True,
     ),
-    # 397B-A17B: 397B params need ~4.4 TB for weights+grads+fp32 Adam states, so
-    # 32 GPUs would put ~139 GB on every card with no room for activations.
-    # 64 GPUs brings that to ~69 GB/card. TP4 divides the 32 attention heads,
-    # PP4 divides the 60 layers, and EP8 divides both 512 experts and DP*TP=16.
     "397b_a17b": _Qwen35TextSpec(
-        size="397b_a17b", hf_default="Qwen/Qwen3.5-397B-A17B", world_gpus=64,
-        tensor_model_parallel_size=4, pipeline_model_parallel_size=4, expert_model_parallel_size=8,
+        size="397b_a17b", hf_default="Qwen/Qwen3.5-397B-A17B", world_gpus=384,
+        tensor_model_parallel_size=4, pipeline_model_parallel_size=6, expert_model_parallel_size=32,
         global_batch_size=512, moe=True,
     ),
 }
@@ -221,6 +217,20 @@ def _qwen35_text_pretrain_config(spec: _Qwen35TextSpec) -> ConfigContainer:
         overlap_grad_reduce=False,
         overlap_param_gather=False,
     ) if spec.moe else CommOverlapConfig(tp_comm_overlap=False)
+
+    if spec.size in ("122b_a10b", "397b_a17b"):
+        cfg.model.sequence_parallel = True
+        cfg.model.init_method_std = 0.006
+        cfg.model.cuda_graph_impl = "none"
+        cfg.model.moe_router_force_load_balancing = True
+        cfg.comm_overlap.tp_comm_overlap = False
+        cfg.dataset.num_workers = 0
+        cfg.train.train_iters = 6
+        cfg.scheduler.lr_warmup_iters = 1
+        cfg.scheduler.lr_decay_iters = cfg.train.train_iters
+        cfg.validation.eval_interval = 0
+        cfg.validation.eval_iters = 0
+        cfg.dist.distributed_timeout_minutes = 45
     return cfg
 
 
@@ -254,11 +264,17 @@ def qwen35_text_35b_a3b_pretrain_32gpu_bw1000_bf16_config() -> ConfigContainer:
     return _qwen35_text_pretrain_config(_QWEN35_TEXT_SPECS["35b_a3b"])
 
 
-def qwen35_text_122b_a10b_pretrain_32gpu_bw1000_bf16_config() -> ConfigContainer:
-    """Qwen3.5-122B-A10B text-only pretraining, 4 nodes x 8 BW1000 GPUs (TP4/PP2/EP4)."""
-    return _qwen35_text_pretrain_config(_QWEN35_TEXT_SPECS["122b_a10b"])
+def qwen35_text_122b_a10b_pretrain_128gpu_bw1000_bf16_config() -> ConfigContainer:
+    """Qwen3.5-122B-A10B text-only pretraining, 16 nodes x 8 BW1000 GPUs (TP4/PP4/EP16)."""
+    cfg = _qwen35_text_pretrain_config(_QWEN35_TEXT_SPECS["122b_a10b"])
+    cfg.model.seq_length = cfg.dataset.seq_length = 6144
+    return cfg
 
 
-def qwen35_text_397b_a17b_pretrain_64gpu_bw1000_bf16_config() -> ConfigContainer:
-    """Qwen3.5-397B-A17B text-only pretraining, 8 nodes x 8 BW1000 GPUs (TP4/PP4/EP8)."""
-    return _qwen35_text_pretrain_config(_QWEN35_TEXT_SPECS["397b_a17b"])
+def qwen35_text_397b_a17b_pretrain_384gpu_bw1000_bf16_config() -> ConfigContainer:
+    """Qwen3.5-397B-A17B text-only pretraining, 48 nodes x 8 BW1000 GPUs (TP4/PP6/EP32)."""
+    cfg = _qwen35_text_pretrain_config(_QWEN35_TEXT_SPECS["397b_a17b"])
+    cfg.model.recompute_granularity = "full"
+    cfg.model.recompute_method = "block"
+    cfg.model.recompute_num_layers = 2
+    return cfg
