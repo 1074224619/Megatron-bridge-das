@@ -82,10 +82,10 @@ index 0000000..7f64c6c
 +]
 diff --git a/src/megatron/bridge/recipes/glm5next/bw1000/glm53_flash.py b/src/megatron/bridge/recipes/glm5next/bw1000/glm53_flash.py
 new file mode 100644
-index 0000000..7e99ecf
+index 0000000..e99df3b
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/glm5next/bw1000/glm53_flash.py
-@@ -0,0 +1,196 @@
+@@ -0,0 +1,200 @@
 +# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
 +# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 +# Modified by Hygon Information Technology Co., Ltd., 2026.
@@ -118,7 +118,7 @@ index 0000000..7e99ecf
 +
 +
 +_GLM53_MODEL_ID = "zai-org/GLM-5.3-Flash"
-+_TULU3_REVISION = "b14afda60f1bbebe55d5d2fa1e4df5042f97f8be"
++_TULU3_REVISION = "b14afda60f1bbebe55d5d2fa1e4df5042f97f8be" # pragma: allowlist secret
 +
 +
 +def glm53_flash_sft_384gpu_bw1000_bf16_config() -> ConfigContainer:
@@ -141,6 +141,7 @@ index 0000000..7e99ecf
 +    # =========================== logger config ===========================
 +
 +    # =========================== model config ===========================
++    cfg.dist.enable_megatron_core_experimental = True
 +    cfg.model.account_for_embedding_in_pipeline_split = False
 +    cfg.model.account_for_loss_in_pipeline_split = False
 +    cfg.model.apply_rope_fusion = False
@@ -167,16 +168,18 @@ index 0000000..7e99ecf
 +    cfg.model.moe_grouped_gemm = True
 +    cfg.model.moe_permute_fusion = True
 +    cfg.model.moe_router_fusion = True
-+    cfg.model.moe_shared_expert_overlap = False
++    cfg.model.moe_shared_expert_overlap = True
 +    cfg.model.moe_token_dispatcher_type = "flex"
 +    cfg.model.mtp_num_layers = 1
 +    cfg.model.persist_layer_norm = True
 +    cfg.model.pipeline_model_parallel_layout = None
-+    cfg.model.recompute_granularity = "full"
-+    cfg.model.recompute_method = "uniform"
-+    cfg.model.recompute_num_layers = 1
++    cfg.model.recompute_granularity = "selective"
++    cfg.model.recompute_method = None
++    cfg.model.recompute_modules = ["moe_act", "mhc"]
++    cfg.model.recompute_num_layers = None
 +    cfg.model.seq_length = 4096
 +    cfg.model.sequence_parallel = True
++    cfg.model.transformer.overlap_dispatch_backward_with_experts_wgrad = True
 +    cfg.model.use_fused_mhc = True
 +    # =========================== model config ===========================
 +
@@ -251,6 +254,7 @@ index 0000000..7e99ecf
 +        "TORCH_NCCL_AVOID_RECORD_STREAMS": 1,
 +        "USE_MNNVL": 1,
 +        "NVTE_USE_HIPBLASLT_GROUPEDGEMM": 1,
++        "GPU_MAX_HW_QUEUES": 10,
 +    }
 +    return cfg
 +
@@ -349,7 +353,7 @@ index 0000000..bddbe5a
 +
 +
 +_GLM53_MODEL_ID = "zai-org/GLM-5.3-Flash"
-+_TULU3_REVISION = "b14afda60f1bbebe55d5d2fa1e4df5042f97f8be"
++_TULU3_REVISION = "b14afda60f1bbebe55d5d2fa1e4df5042f97f8be" # pragma: allowlist secret
 +
 +
 +def glm53_flash_pretrain_16gpu_bw1101_bf16_test_config() -> ConfigContainer:
