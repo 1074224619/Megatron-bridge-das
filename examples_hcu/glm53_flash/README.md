@@ -3,6 +3,7 @@
 ## Supported
 | Hardware | Recipe | Precision and optimizer |
 |----------|--------|-------------------------|
+| BW1000, 384 GPUs | `glm53_flash_pretrain_384gpu_bw1000_bf16_config` | BF16 Adam |
 | BW1000, 384 GPUs | `glm53_flash_sft_384gpu_bw1000_bf16_config` | BF16 Adam |
 | BW1000, 32 GPUs | `glm53_flash_sft_32gpu_bw1000_bf16_test_config` | BF16 Adam |
 | BW1101, 16 GPUs | `glm53_flash_pretrain_16gpu_bw1101_bf16_test_config` | BF16 Adam |

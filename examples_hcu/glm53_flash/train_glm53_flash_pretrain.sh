@@ -23,6 +23,7 @@ RESET="\033[0m"
 
 # supported recipes
 SUPPORTED_RECIPES=(
+    glm53_flash_pretrain_384gpu_bw1000_bf16_config
     glm53_flash_pretrain_16gpu_bw1101_bf16_test_config
     glm53_flash_pretrain_16gpu_bw1300_bf16_test_config
 )
@@ -108,6 +109,9 @@ OPTIMIZER_CONFIG=(
 # Values are ordered as: TP PP EP ETP CP.
 # Add every new recipe here so its topology is explicit.
 declare -A RECIPE_PARALLEL_CONFIG=(
+    # BW1000 recipes
+    [glm53_flash_pretrain_384gpu_bw1000_bf16_config]="4 6 32 1 1"
+
     # BW1101 recipes
     [glm53_flash_pretrain_16gpu_bw1101_bf16_test_config]="1 1 16 1 1"
 
@@ -199,7 +203,8 @@ case "${MODE}" in
         source ${BRIDGE_ENV_SCRIPT}
         python ${MEGATRON_PATH}/scripts/training/run_recipe.py \
             --recipe ${RECIPE} \
-            --mode ${MODE} \
+            --mode pretrain \
+            --dataset megatron-indexed \
             --dry-run \
             "${DATA_CONFIG[@]}" \
             "${TRAIN_CONFIG[@]}" \
