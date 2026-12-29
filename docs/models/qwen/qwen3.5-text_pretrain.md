@@ -15,13 +15,15 @@ BW1100 为 144G 显存卡；`节点数` 是 recipe 名字里标称的部署规�
 | 2B | BW1000 | `qwen35_text_2b_pretrain_8gpu_bw1000_bf16_config` | 1 | 8 | 1/1/1 |
 | 2B | BW1100 | `qwen35_text_2b_pretrain_8gpu_bw1100_bf16_config` | 1 | 8 | 1/1/1 |
 | 4B | BW1000 | `qwen35_text_4b_pretrain_8gpu_bw1000_bf16_config` | 1 | 8 | 2/1/1 |
-| 4B | BW1100 | `qwen35_text_4b_pretrain_8gpu_bw1100_bf16_config` | 1 | 8 | 2/1/1 |
+| 4B | BW1100 | `qwen35_text_4b_pretrain_8gpu_bw1100_bf16_config` | 1 | 8 | 1/1/1 |
 | 9B | BW1000 | `qwen35_text_9b_pretrain_8gpu_bw1000_bf16_config` | 1 | 8 | 2/1/1 |
-| 9B | BW1100 | `qwen35_text_9b_pretrain_8gpu_bw1100_bf16_config` | 1 | 8 | 2/1/1 |
-| 27B | BW1000 | `qwen35_text_27b_pretrain_8gpu_bw1000_bf16_config` | 1 | 8 | 4/2/1 |
+| 9B | BW1100 | `qwen35_text_9b_pretrain_8gpu_bw1100_bf16_config` | 1 | 8 | 1/1/1 |
+| 27B | BW1000 | `qwen35_text_27b_pretrain_8gpu_bw1000_bf16_config` | 4 | 32 | 4/4/1 |
 | 27B | BW1100 | `qwen35_text_27b_pretrain_8gpu_bw1100_bf16_config` | 1 | 8 | 2/2/1 |
 | 35B-A3B (MoE) | BW1000 | `qwen35_text_35b_a3b_pretrain_32gpu_bw1000_bf16_config` | 4 | 32 | 1/4/8 |
-| 35B-A3B (MoE) | BW1100 | `qwen35_text_35b_a3b_pretrain_16gpu_bw1100_bf16_config` | 2 | 16 | 1/2/8 |
+| 35B-A3B (MoE) | BW1100 | `qwen35_text_35b_a3b_pretrain_16gpu_bw1100_bf16_config` | 2 | 16 | 1/1/8 |
+| 122B-A10B (MoE) | BW1000 | `qwen35_text_122b_a10b_pretrain_128gpu_bw1000_bf16_config` | 16 | 128 | 4/4/16 |
+| 397B-A17B (MoE) | BW1000 | `qwen35_text_397b_a17b_pretrain_384gpu_bw1000_bf16_config` | 48 | 384 | 4/6/32 |
 
 
 ## 1、环境准备
