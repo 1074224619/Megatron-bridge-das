@@ -1,19 +1,20 @@
 # DeepSeek V4 Flash
 
 ## Supported
-| Hardware | Recipe | Precision and optimizer |
-|----------|--------|-------------------------|
-| BW1000, 512 GPUs | `deepseek_v4_flash_pretrain_512gpu_bw1000_bf16_config` | BF16 Adam |
-| BW1000, 512 GPUs | `deepseek_v4_flash_sft_512gpu_bw1000_bf16_config` | BF16 Adam |
-| BW1101, 16 GPUs | `deepseek_v4_flash_pretrain_16gpu_bw1101_bf16_test_config` | BF16 Adam |
-| BW1101, 16 GPUs | `deepseek_v4_flash_pretrain_16gpu_bw1101_bf16_muon_test_config` | BF16 Muon |
-| BW1101, 16 GPUs | `deepseek_v4_flash_pretrain_16gpu_bw1101_fp8sc_test_config` | FP8 Adam |
-| BW1101, 16 GPUs | `deepseek_v4_flash_sft_16gpu_bw1101_bf16_test_config` | BF16 Adam |
-| BW1101, 32 GPUs | `deepseek_v4_flash_peft_32gpu_bw1101_bf16_config` | BF16 Adam |
-| BW1300, 16 GPUs | `deepseek_v4_flash_pretrain_16gpu_bw1300_bf16_test_config` | BF16 Adam |
-| BW1300, 16 GPUs | `deepseek_v4_flash_pretrain_16gpu_bw1300_bf16_muon_test_config` | BF16 Muon |
-| BW1300, 16 GPUs | `deepseek_v4_flash_pretrain_16gpu_bw1300_fp8sc_test_config` | FP8 Adam |
-| BW1300, 16 GPUs | `deepseek_v4_flash_sft_16gpu_bw1300_bf16_test_config` | BF16 Adam |
+| Task | Hardware | Recipe | Precision |
+|:----:|----------|--------|-----------|
+| Pretrain | BW1000, 512 GPUs | `deepseek_v4_flash_pretrain_512gpu_bw1000_bf16_config` | BF16 Adam |
+| SFT | BW1000, 512 GPUs | `deepseek_v4_flash_sft_512gpu_bw1000_bf16_config` | BF16 Adam |
+| Lora | BW1000, 64 GPUs | `deepseek_v4_flash_peft_64gpu_bw1000_bf16_config` | BF16 Adam |
+| Pretrain | BW1101, 16 GPUs | `deepseek_v4_flash_pretrain_16gpu_bw1101_bf16_test_config` | BF16 Adam |
+| Pretrain | BW1101, 16 GPUs | `deepseek_v4_flash_pretrain_16gpu_bw1101_bf16_muon_test_config` | BF16 Muon |
+| Pretrain | BW1101, 16 GPUs | `deepseek_v4_flash_pretrain_16gpu_bw1101_fp8sc_test_config` | FP8 Adam |
+| SFT | BW1101, 16 GPUs | `deepseek_v4_flash_sft_16gpu_bw1101_bf16_test_config` | BF16 Adam |
+| Lora | BW1101, 32 GPUs | `deepseek_v4_flash_peft_32gpu_bw1101_bf16_config` | BF16 Adam |
+| Pretrain | BW1300, 16 GPUs | `deepseek_v4_flash_pretrain_16gpu_bw1300_bf16_test_config` | BF16 Adam |
+| Pretrain | BW1300, 16 GPUs | `deepseek_v4_flash_pretrain_16gpu_bw1300_bf16_muon_test_config` | BF16 Muon |
+| Pretrain | BW1300, 16 GPUs | `deepseek_v4_flash_pretrain_16gpu_bw1300_fp8sc_test_config` | FP8 Adam |
+| SFT | BW1300, 16 GPUs | `deepseek_v4_flash_sft_16gpu_bw1300_bf16_test_config` | BF16 Adam |
 
 
 ## 1、环境准备

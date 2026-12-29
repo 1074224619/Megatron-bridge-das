@@ -1,12 +1,26 @@
+diff --git a/src/megatron/bridge/models/qwen/modeling_qwen4_exp/norms.py b/src/megatron/bridge/models/qwen/modeling_qwen4_exp/norms.py
+index 87dc757..1eacb47 100644
+--- a/src/megatron/bridge/models/qwen/modeling_qwen4_exp/norms.py
++++ b/src/megatron/bridge/models/qwen/modeling_qwen4_exp/norms.py
+@@ -163,7 +163,7 @@ def _can_use_triton(x: Tensor, weight: Tensor) -> bool:
+     return (
+         triton is not None
+         and x.is_cuda
+-        and torch.version.hip is None
++        # and torch.version.hip is None
+         and 0 < x.numel() < 2**31  # Kernel offsets use signed 32-bit indexing.
+         and x.is_contiguous()
+         and weight.is_contiguous()
 diff --git a/src/megatron/bridge/recipes/qwen/__init__.py b/src/megatron/bridge/recipes/qwen/__init__.py
-index f82a5a6b84ba3e35801174e9608bf3137a6f8022..fa9e60a412487fe70d32d78ac4b0f7e922c3da7b 100644
+index f82a5a6..537c2e3 100644
 --- a/src/megatron/bridge/recipes/qwen/__init__.py
 +++ b/src/megatron/bridge/recipes/qwen/__init__.py
-@@ -30,6 +30,12 @@ from .gb200.qwen35 import (
+@@ -30,6 +30,13 @@ from .gb200.qwen35 import (
  
  # Qwen3.8 GB200 text model
  from .gb200.qwen38_flash_next import qwen38_flash_next_text_frozen_ngram_pretrain_32gpu_gb200_bf16_muon_config
 +from .bw1000.qwen38_flash_next import (
++    qwen38_flash_next_text_frozen_ngram_pretrain_256gpu_bw1000_bf16_muon_config,
 +    qwen38_flash_next_text_frozen_ngram_pretrain_32gpu_bw1000_bf16_muon_test_config,
 +)
 +from .bw1300 import (
@@ -15,10 +29,11 @@ index f82a5a6b84ba3e35801174e9608bf3137a6f8022..fa9e60a412487fe70d32d78ac4b0f7e9
  
  # Qwen2 models
  from .qwen2 import (
-@@ -114,6 +120,8 @@ from .qwen35 import qwen35_text_9b_pretrain_config, qwen35_text_35b_a3b_pretrain
+@@ -114,6 +121,9 @@ from .qwen35 import qwen35_text_9b_pretrain_config, qwen35_text_35b_a3b_pretrain
  
  __all__ = [
      "qwen38_flash_next_text_frozen_ngram_pretrain_32gpu_gb200_bf16_muon_config",
++    "qwen38_flash_next_text_frozen_ngram_pretrain_256gpu_bw1000_bf16_muon_config",
 +    "qwen38_flash_next_text_frozen_ngram_pretrain_32gpu_bw1000_bf16_muon_test_config",
 +    "qwen38_flash_next_text_frozen_ngram_pretrain_16gpu_bw1300_bf16_muon_test_config",
      # Qwen2 models
@@ -26,10 +41,10 @@ index f82a5a6b84ba3e35801174e9608bf3137a6f8022..fa9e60a412487fe70d32d78ac4b0f7e9
      "qwen2_1p5b_pretrain_config",
 diff --git a/src/megatron/bridge/recipes/qwen/bw1000/__init__.py b/src/megatron/bridge/recipes/qwen/bw1000/__init__.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..e7d136f5296f95a601ee5b7ea641d5e6b05ce492
+index 0000000..1069cd6
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/qwen/bw1000/__init__.py
-@@ -0,0 +1,21 @@
+@@ -0,0 +1,22 @@
 +# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
 +# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 +# Modified by Hygon Information Technology Co., Ltd., 2026.
@@ -49,14 +64,15 @@ index 0000000000000000000000000000000000000000..e7d136f5296f95a601ee5b7ea641d5e6
 +
 +
 +__all__ = [
++    "qwen38_flash_next_text_frozen_ngram_pretrain_256gpu_bw1000_bf16_muon_config",
 +    "qwen38_flash_next_text_frozen_ngram_pretrain_32gpu_bw1000_bf16_muon_test_config",
 +]
 diff --git a/src/megatron/bridge/recipes/qwen/bw1000/qwen38_flash_next.py b/src/megatron/bridge/recipes/qwen/bw1000/qwen38_flash_next.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..c18adb76624cbf73cd71420a34f67ca198ec67ac
+index 0000000..25239e8
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/qwen/bw1000/qwen38_flash_next.py
-@@ -0,0 +1,69 @@
+@@ -0,0 +1,121 @@
 +# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
 +# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 +# Modified by Hygon Information Technology Co., Ltd., 2026.
@@ -80,10 +96,11 @@ index 0000000000000000000000000000000000000000..c18adb76624cbf73cd71420a34f67ca1
 +    qwen38_flash_next_text_frozen_ngram_pretrain_32gpu_gb200_bf16_muon_config,
 +)
 +from megatron.bridge.training.config import ConfigContainer
++from megatron.bridge.training.mixed_precision import bf16_mixed
 +
 +
-+def qwen38_flash_next_text_frozen_ngram_pretrain_32gpu_bw1000_bf16_muon_test_config() -> ConfigContainer:
-+    """Return the BW1000 32-GPU text-only pretraining test configuration."""
++def qwen38_flash_next_text_frozen_ngram_pretrain_256gpu_bw1000_bf16_muon_config() -> ConfigContainer:
++    """Return the BW1000 256-GPU full-parameter text-only pretraining configuration."""
 +    cfg = qwen38_flash_next_text_frozen_ngram_pretrain_32gpu_gb200_bf16_muon_config()
 +
 +    # =========================== checkpoint config ===========================
@@ -103,12 +120,66 @@ index 0000000000000000000000000000000000000000..c18adb76624cbf73cd71420a34f67ca1
 +    cfg.model.cross_entropy_fusion_impl = "te"
 +    cfg.model.cross_entropy_loss_fusion = True
 +    cfg.model.gdn_pre_gated_delta_rule_fusion = True
++    cfg.model.moe_aux_loss_coeff = 1e-3
 +    cfg.model.moe_flex_dispatcher_backend = "deepep"
-+    cfg.model.moe_flex_dispatcher_num_sms = 24
++    cfg.model.moe_flex_dispatcher_num_sms = 42
 +    cfg.model.moe_permute_fusion = True
++    cfg.model.moe_permute_fusion_into_hybridep = False
 +    cfg.model.moe_router_fusion = True
++    cfg.model.moe_shared_expert_overlap = True
 +    cfg.model.moe_token_dispatcher_type = "flex"
++    cfg.model.moe_use_grouped_tensor = True
++    cfg.model.use_transformer_engine_op_fuser = True
 +    # =========================== model config ===========================
++
++    # =========================== parallel config ===========================
++    cfg.model.tensor_model_parallel_size = 4
++    cfg.model.pipeline_model_parallel_size = 1
++    cfg.model.expert_model_parallel_size = 32
++    cfg.model.expert_tensor_parallel_size = 1
++    cfg.model.context_parallel_size = 1
++    # =========================== parallel config ===========================
++
++    # =========================== optimizer config ===========================
++    cfg.optimizer.overlap_param_gather = True
++    # =========================== optimizer config ===========================
++
++    # =========================== precision config ===========================
++    cfg.mixed_precision = bf16_mixed()
++    cfg.mixed_precision.grad_reduce_in_fp32 = False
++    # =========================== precision config ===========================
++
++    # =========================== train config ===========================
++    cfg.ddp.check_for_large_grads = False
++    cfg.ddp.check_for_nan_in_grad = False
++    cfg.ddp.grad_reduce_in_fp32 = False
++    cfg.ddp.overlap_grad_reduce = True
++    cfg.ddp.overlap_param_gather = True
++    cfg.rerun_state_machine.check_for_nan_in_loss = False
++    cfg.train.empty_unused_memory_level = 0
++    cfg.train.global_batch_size = 128
++    cfg.train.micro_batch_size = 1
++    # =========================== train config ===========================
++
++    return cfg
++
++
++def qwen38_flash_next_text_frozen_ngram_pretrain_32gpu_bw1000_bf16_muon_test_config() -> ConfigContainer:
++    """Return the BW1000 32-GPU text-only pretraining test configuration."""
++    cfg = qwen38_flash_next_text_frozen_ngram_pretrain_256gpu_bw1000_bf16_muon_config()
++
++    # =========================== parallel config ===========================
++    cfg.model.tensor_model_parallel_size = 2
++    cfg.model.pipeline_model_parallel_size = 1
++    cfg.model.expert_model_parallel_size = 16
++    cfg.model.expert_tensor_parallel_size = 1
++    cfg.model.context_parallel_size = 1
++    # =========================== parallel config ===========================
++
++    # =========================== train config ===========================
++    cfg.train.global_batch_size = 32
++    cfg.train.micro_batch_size = 1
++    # =========================== train config ===========================
 +
 +    # =========================== test config ===========================
 +    cfg.model.num_layers = 8
@@ -116,19 +187,16 @@ index 0000000000000000000000000000000000000000..c18adb76624cbf73cd71420a34f67ca1
 +    cfg.model.hybrid_layer_pattern = None
 +    # =========================== test config ===========================
 +
-+    cfg.env_vars = {
-+        **cfg.env_vars,
-+        "NVTE_USE_HIPBLASLT_GROUPEDGEMM": 1,
-+    }
 +    return cfg
 +
 +
 +__all__ = [
++    "qwen38_flash_next_text_frozen_ngram_pretrain_256gpu_bw1000_bf16_muon_config",
 +    "qwen38_flash_next_text_frozen_ngram_pretrain_32gpu_bw1000_bf16_muon_test_config",
 +]
 diff --git a/src/megatron/bridge/recipes/qwen/bw1300/__init__.py b/src/megatron/bridge/recipes/qwen/bw1300/__init__.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..1f5fd0da56cb4ecacee237091a77f3fc8b979ebc
+index 0000000..1f5fd0d
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/qwen/bw1300/__init__.py
 @@ -0,0 +1,21 @@
@@ -155,7 +223,7 @@ index 0000000000000000000000000000000000000000..1f5fd0da56cb4ecacee237091a77f3fc
 +__all__ = ["qwen38_flash_next_text_frozen_ngram_pretrain_16gpu_bw1300_bf16_muon_test_config"]
 diff --git a/src/megatron/bridge/recipes/qwen/bw1300/qwen38_flash_next.py b/src/megatron/bridge/recipes/qwen/bw1300/qwen38_flash_next.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..9efb0c73201515725f170caa9389944b2b0b88a2
+index 0000000..9efb0c7
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/qwen/bw1300/qwen38_flash_next.py
 @@ -0,0 +1,37 @@
@@ -197,14 +265,15 @@ index 0000000000000000000000000000000000000000..9efb0c73201515725f170caa9389944b
 +
 +__all__ = ["qwen38_flash_next_text_frozen_ngram_pretrain_16gpu_bw1300_bf16_muon_test_config"]
 diff --git a/src/megatron/bridge/recipes/qwen_vl/__init__.py b/src/megatron/bridge/recipes/qwen_vl/__init__.py
-index 86f5b463fa5144b1d7f49777c00e2ae6b55e7136..fc2c8cf6621daf8aaa39ad9c11685d1cc99b3fbe 100644
+index 86f5b46..e4bd1e8 100644
 --- a/src/megatron/bridge/recipes/qwen_vl/__init__.py
 +++ b/src/megatron/bridge/recipes/qwen_vl/__init__.py
-@@ -80,10 +80,16 @@ from .qwen35_vl import (
+@@ -80,10 +80,18 @@ from .qwen35_vl import (
      qwen35_vl_800m_sft_config,
  )
  from .qwen38_flash_next import qwen38_flash_next_sft_64gpu_gb200_bf16_config
 +from .bw1000.qwen38_flash_next import (
++    qwen38_flash_next_sft_256gpu_bw1000_bf16_config,
 +    qwen38_flash_next_sft_32gpu_bw1000_bf16_test_config,
 +)
 +from .bw1300 import qwen38_flash_next_sft_16gpu_bw1300_bf16_test_config
@@ -212,6 +281,7 @@ index 86f5b463fa5144b1d7f49777c00e2ae6b55e7136..fc2c8cf6621daf8aaa39ad9c11685d1c
  
  __all__ = [
      "qwen38_flash_next_sft_64gpu_gb200_bf16_config",
++    "qwen38_flash_next_sft_256gpu_bw1000_bf16_config",
 +    "qwen38_flash_next_sft_32gpu_bw1000_bf16_test_config",
 +    "qwen38_flash_next_sft_16gpu_bw1300_bf16_test_config",
      # Qwen3.5-VL pretrain configs
@@ -219,10 +289,10 @@ index 86f5b463fa5144b1d7f49777c00e2ae6b55e7136..fc2c8cf6621daf8aaa39ad9c11685d1c
      "qwen35_vl_27b_pretrain_16gpu_gb200_bf16_mock_config",
 diff --git a/src/megatron/bridge/recipes/qwen_vl/bw1000/__init__.py b/src/megatron/bridge/recipes/qwen_vl/bw1000/__init__.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..c962992da0adcc16c4bc9fcbb10e0257c6a50f8b
+index 0000000..9354dd2
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/qwen_vl/bw1000/__init__.py
-@@ -0,0 +1,21 @@
+@@ -0,0 +1,25 @@
 +# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
 +# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 +# Modified by Hygon Information Technology Co., Ltd., 2026.
@@ -238,18 +308,22 @@ index 0000000000000000000000000000000000000000..c962992da0adcc16c4bc9fcbb10e0257
 +# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 +# See the License for the specific language governing permissions and
 +# limitations under the License.
-+from .qwen38_flash_next import qwen38_flash_next_sft_32gpu_bw1000_bf16_test_config
++from .qwen38_flash_next import (
++    qwen38_flash_next_sft_256gpu_bw1000_bf16_config,
++    qwen38_flash_next_sft_32gpu_bw1000_bf16_test_config,
++)
 +
 +
 +__all__ = [
++    "qwen38_flash_next_sft_256gpu_bw1000_bf16_config",
 +    "qwen38_flash_next_sft_32gpu_bw1000_bf16_test_config",
 +]
 diff --git a/src/megatron/bridge/recipes/qwen_vl/bw1000/qwen38_flash_next.py b/src/megatron/bridge/recipes/qwen_vl/bw1000/qwen38_flash_next.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..47e4ef7389442dc86080e8db9e7e914de1cf2392
+index 0000000..1db7634
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/qwen_vl/bw1000/qwen38_flash_next.py
-@@ -0,0 +1,69 @@
+@@ -0,0 +1,135 @@
 +# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
 +# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 +# Modified by Hygon Information Technology Co., Ltd., 2026.
@@ -269,14 +343,16 @@ index 0000000000000000000000000000000000000000..47e4ef7389442dc86080e8db9e7e914d
 +
 +from __future__ import annotations
 +
++import torch
++
 +from megatron.bridge.recipes.qwen_vl.qwen38_flash_next import (
 +    qwen38_flash_next_sft_64gpu_gb200_bf16_config,
 +)
 +from megatron.bridge.training.config import ConfigContainer
 +
 +
-+def qwen38_flash_next_sft_32gpu_bw1000_bf16_test_config() -> ConfigContainer:
-+    """Return the BW1000 32-GPU test entry point for Qwen3.8 Flash Next."""
++def qwen38_flash_next_sft_256gpu_bw1000_bf16_config() -> ConfigContainer:
++    """Return the BW1000 256-GPU full-parameter SFT configuration for Qwen3.8 Flash Next."""
 +    cfg = qwen38_flash_next_sft_64gpu_gb200_bf16_config()
 +
 +    # =========================== checkpoint config ===========================
@@ -296,12 +372,79 @@ index 0000000000000000000000000000000000000000..47e4ef7389442dc86080e8db9e7e914d
 +    cfg.model.cross_entropy_fusion_impl = "te"
 +    cfg.model.cross_entropy_loss_fusion = True
 +    cfg.model.gdn_pre_gated_delta_rule_fusion = True
++    cfg.model.moe_aux_loss_coeff = 1e-3
 +    cfg.model.moe_flex_dispatcher_backend = "deepep"
-+    cfg.model.moe_flex_dispatcher_num_sms = 24
++    cfg.model.moe_flex_dispatcher_num_sms = 42
 +    cfg.model.moe_permute_fusion = True
++    cfg.model.moe_permute_fusion_into_hybridep = False
 +    cfg.model.moe_router_fusion = True
++    cfg.model.moe_router_load_balancing_type = "aux_loss"
++    cfg.model.moe_shared_expert_overlap = True
++    cfg.model.moe_single_grouped_weight = True
 +    cfg.model.moe_token_dispatcher_type = "flex"
++    cfg.model.moe_use_grouped_tensor = True
++    cfg.model.use_transformer_engine_op_fuser = True
 +    # =========================== model config ===========================
++
++    # =========================== parallel config ===========================
++    cfg.model.tensor_model_parallel_size = 4
++    cfg.model.pipeline_model_parallel_size = 1
++    cfg.model.expert_model_parallel_size = 32
++    cfg.model.expert_tensor_parallel_size = 1
++    cfg.model.context_parallel_size = 1
++    # =========================== parallel config ===========================
++
++    # =========================== optimizer config ===========================
++    cfg.optimizer.exp_avg_dtype = torch.bfloat16
++    cfg.optimizer.exp_avg_sq_dtype = torch.bfloat16
++    cfg.optimizer.main_grads_dtype = torch.bfloat16
++    cfg.optimizer.main_params_dtype = torch.float32
++    cfg.optimizer.optimizer_cpu_offload = True
++    cfg.optimizer.optimizer_offload_fraction = 1.0
++    cfg.optimizer.overlap_cpu_optimizer_d2h_h2d = True
++    cfg.optimizer.overlap_param_gather = True
++    cfg.optimizer.use_precision_aware_optimizer = True
++    # =========================== optimizer config ===========================
++
++    # =========================== precision config ===========================
++    cfg.mixed_precision.grad_reduce_in_fp32 = False
++    # =========================== precision config ===========================
++
++    # =========================== train config ===========================
++    cfg.ddp.check_for_large_grads = False
++    cfg.ddp.check_for_nan_in_grad = False
++    cfg.ddp.grad_reduce_in_fp32 = False
++    cfg.ddp.overlap_grad_reduce = True
++    cfg.ddp.overlap_param_gather = True
++    cfg.rerun_state_machine.check_for_nan_in_loss = False
++    cfg.train.empty_unused_memory_level = 0
++    cfg.train.global_batch_size = 128
++    cfg.train.micro_batch_size = 1
++    # =========================== train config ===========================
++
++    cfg.env_vars = {
++        **cfg.env_vars,
++        "NVTE_GROUPED_LINEAR_SINGLE_PARAM": 1,
++    }
++    return cfg
++
++
++def qwen38_flash_next_sft_32gpu_bw1000_bf16_test_config() -> ConfigContainer:
++    """Return the BW1000 32-GPU test entry point for Qwen3.8 Flash Next."""
++    cfg = qwen38_flash_next_sft_256gpu_bw1000_bf16_config()
++
++    # =========================== parallel config ===========================
++    cfg.model.tensor_model_parallel_size = 4
++    cfg.model.pipeline_model_parallel_size = 1
++    cfg.model.expert_model_parallel_size = 8
++    cfg.model.expert_tensor_parallel_size = 1
++    cfg.model.context_parallel_size = 1
++    # =========================== parallel config ===========================
++
++    # =========================== train config ===========================
++    cfg.train.global_batch_size = 16
++    cfg.train.micro_batch_size = 1
++    # =========================== train config ===========================
 +
 +    # =========================== test config ===========================
 +    cfg.model.num_layers = 8
@@ -309,19 +452,16 @@ index 0000000000000000000000000000000000000000..47e4ef7389442dc86080e8db9e7e914d
 +    cfg.model.hybrid_layer_pattern = None
 +    # =========================== test config ===========================
 +
-+    cfg.env_vars = {
-+        **cfg.env_vars,
-+        "NVTE_USE_HIPBLASLT_GROUPEDGEMM": 1,
-+    }
 +    return cfg
 +
 +
 +__all__ = [
++    "qwen38_flash_next_sft_256gpu_bw1000_bf16_config",
 +    "qwen38_flash_next_sft_32gpu_bw1000_bf16_test_config",
 +]
 diff --git a/src/megatron/bridge/recipes/qwen_vl/bw1300/__init__.py b/src/megatron/bridge/recipes/qwen_vl/bw1300/__init__.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..d990c5369fb555f15421e25ab4a784e0d2105b9d
+index 0000000..d990c53
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/qwen_vl/bw1300/__init__.py
 @@ -0,0 +1,21 @@
@@ -348,7 +488,7 @@ index 0000000000000000000000000000000000000000..d990c5369fb555f15421e25ab4a784e0
 +__all__ = ["qwen38_flash_next_sft_16gpu_bw1300_bf16_test_config"]
 diff --git a/src/megatron/bridge/recipes/qwen_vl/bw1300/qwen38_flash_next.py b/src/megatron/bridge/recipes/qwen_vl/bw1300/qwen38_flash_next.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..24f2d185d56cdfe0b50a204370d4d0671162c14a
+index 0000000..24f2d18
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/qwen_vl/bw1300/qwen38_flash_next.py
 @@ -0,0 +1,37 @@
@@ -389,16 +529,3 @@ index 0000000000000000000000000000000000000000..24f2d185d56cdfe0b50a204370d4d067
 +
 +
 +__all__ = ["qwen38_flash_next_sft_16gpu_bw1300_bf16_test_config"]
-diff --git a/src/megatron/bridge/models/qwen/modeling_qwen4_exp/norms.py b/src/megatron/bridge/models/qwen/modeling_qwen4_exp/norms.py
-index 87dc757c3f1d6eb8b17121c38630c68f6826fe19..1eacb4700d56697249529704b256fd538ba27ad6 100644
---- a/src/megatron/bridge/models/qwen/modeling_qwen4_exp/norms.py
-+++ b/src/megatron/bridge/models/qwen/modeling_qwen4_exp/norms.py
-@@ -163,7 +163,7 @@ def _can_use_triton(x: Tensor, weight: Tensor) -> bool:
-     return (
-         triton is not None
-         and x.is_cuda
--        and torch.version.hip is None
-+        # and torch.version.hip is None
-         and 0 < x.numel() < 2**31  # Kernel offsets use signed 32-bit indexing.
-         and x.is_contiguous()
-         and weight.is_contiguous()
