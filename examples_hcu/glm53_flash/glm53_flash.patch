@@ -353,7 +353,7 @@ index 0000000..bddbe5a
 +
 +
 +_GLM53_MODEL_ID = "zai-org/GLM-5.3-Flash"
-+_TULU3_REVISION = "b14afda60f1bbebe55d5d2fa1e4df5042f97f8be"
++_TULU3_REVISION = "b14afda60f1bbebe55d5d2fa1e4df5042f97f8be" # pragma: allowlist secret
 +
 +
 +def glm53_flash_pretrain_16gpu_bw1101_bf16_test_config() -> ConfigContainer:
