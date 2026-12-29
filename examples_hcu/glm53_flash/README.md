@@ -1,16 +1,16 @@
 # GLM-5.3-Flash
 
 ## Supported
-| Hardware | Recipe | Precision and optimizer |
-|----------|--------|-------------------------|
-| BW1000, 384 GPUs | `glm53_flash_sft_384gpu_bw1000_bf16_config` | BF16 Adam |
-| BW1000, 32 GPUs | `glm53_flash_sft_32gpu_bw1000_bf16_test_config` | BF16 Adam |
-| BW1101, 16 GPUs | `glm53_flash_pretrain_16gpu_bw1101_bf16_test_config` | BF16 Adam |
-| BW1300, 16 GPUs | `glm53_flash_pretrain_16gpu_bw1300_bf16_test_config` | BF16 Adam |
-| BW1101, 16 GPUs | `glm53_flash_sft_16gpu_bw1101_bf16_test_config` | BF16 Adam |
-| BW1300, 16 GPUs | `glm53_flash_sft_16gpu_bw1300_bf16_test_config` | BF16 Adam |
-| BW1101, 32 GPUs | `glm53_flash_peft_32gpu_bw1101_bf16_config` | BF16 Adam |
-| BW1300, 32 GPUs | `glm53_flash_peft_32gpu_bw1300_bf16_config` | BF16 Adam |
+| Task | Hardware | Recipe | Precision |
+|:----:|----------|--------|-----------|
+| SFT | BW1000, 384 GPUs | `glm53_flash_sft_384gpu_bw1000_bf16_config` | BF16 Adam |
+| SFT | BW1000, 32 GPUs | `glm53_flash_sft_32gpu_bw1000_bf16_test_config` | BF16 Adam |
+| Pretrain | BW1101, 16 GPUs | `glm53_flash_pretrain_16gpu_bw1101_bf16_test_config` | BF16 Adam |
+| Pretrain | BW1300, 16 GPUs | `glm53_flash_pretrain_16gpu_bw1300_bf16_test_config` | BF16 Adam |
+| SFT | BW1101, 16 GPUs | `glm53_flash_sft_16gpu_bw1101_bf16_test_config` | BF16 Adam |
+| SFT | BW1300, 16 GPUs | `glm53_flash_sft_16gpu_bw1300_bf16_test_config` | BF16 Adam |
+| Lora | BW1101, 32 GPUs | `glm53_flash_peft_32gpu_bw1101_bf16_config` | BF16 Adam |
+| Lora | BW1300, 32 GPUs | `glm53_flash_peft_32gpu_bw1300_bf16_config` | BF16 Adam |
 
 
 ## 1、环境准备

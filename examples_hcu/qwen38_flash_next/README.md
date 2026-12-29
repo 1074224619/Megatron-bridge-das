@@ -1,12 +1,14 @@
 # Qwen3.8-Flash-Next
 
 ## Supported
-| Hardware | Recipe | Precision and optimizer |
-|----------|--------|-------------------------|
-| BW1000, 32 GPUs | `qwen38_flash_next_text_frozen_ngram_pretrain_32gpu_bw1000_bf16_muon_test_config` | BF16 Muon |
-| BW1300, 16 GPUs | `qwen38_flash_next_text_frozen_ngram_pretrain_16gpu_bw1300_bf16_muon_test_config` | BF16 Muon |
-| BW1000, 32 GPUs | `qwen38_flash_next_sft_32gpu_bw1000_bf16_test_config` | BF16 Adam |
-| BW1300, 16 GPUs | `qwen38_flash_next_sft_16gpu_bw1300_bf16_test_config` | BF16 Adam |
+| Task | Hardware | Recipe | Precision |
+|:----:|----------|--------|-----------|
+| Pretrain | BW1000, 256 GPUs | `qwen38_flash_next_text_frozen_ngram_pretrain_256gpu_bw1000_bf16_muon_config` | BF16 Muon |
+| Pretrain | BW1000, 32 GPUs | `qwen38_flash_next_text_frozen_ngram_pretrain_32gpu_bw1000_bf16_muon_test_config` | BF16 Muon |
+| SFT | BW1000, 256 GPUs | `qwen38_flash_next_sft_256gpu_bw1000_bf16_config` | BF16 Adam |
+| SFT | BW1000, 32 GPUs | `qwen38_flash_next_sft_32gpu_bw1000_bf16_test_config` | BF16 Adam |
+| Pretrain | BW1300, 16 GPUs | `qwen38_flash_next_text_frozen_ngram_pretrain_16gpu_bw1300_bf16_muon_test_config` | BF16 Muon |
+| SFT | BW1300, 16 GPUs | `qwen38_flash_next_sft_16gpu_bw1300_bf16_test_config` | BF16 Adam |
 
 
 ## 1、环境准备
@@ -169,8 +171,8 @@ docker exec -it "your container name" bash
 cd /workspace/Megatron-bridge-das/examples_hcu/qwen38_flash_next
 
 PORT=${PORT:-12345} # Set the SSH port by running /usr/sbin/sshd -p <port> inside the Docker container on each node. For example: /usr/sbin/sshd -p 12345
-export LOCAL_HF_PATH=${LOCAL_HF_PATH:-/path/to/Qwen3.8-Flash-Next}
 DATA_PATH=${DATA_PATH:-/path/to/wikitext2_qwen38_train_text_document}
+export LOCAL_HF_PATH=${LOCAL_HF_PATH:-/path/to/Qwen3.8-Flash-Next}
 LOCAL_CORE_PATH=${LOCAL_CORE_PATH:-/path/to/Qwen3.8-Flash-Next-core-text}
 
 ./train_qwen38_flash_next_pretrain.sh <RECIPE> <MODE> [HOSTFILE] [NODES]
@@ -187,8 +189,8 @@ docker exec -it "your container name" bash
 cd /workspace/Megatron-bridge-das/examples_hcu/qwen38_flash_next
 
 PORT=${PORT:-12345} # Set the SSH port by running /usr/sbin/sshd -p <port> inside the Docker container on each node. For example: /usr/sbin/sshd -p 12345
-export LOCAL_HF_PATH=${LOCAL_HF_PATH:-/path/to/Qwen3.8-Flash-Next}
 DATA_PATH=${DATA_PATH:-/path/to/recap_energon}
+export LOCAL_HF_PATH=${LOCAL_HF_PATH:-/path/to/Qwen3.8-Flash-Next}
 LOCAL_CORE_PATH=${LOCAL_CORE_PATH:-/path/to/Qwen3.8-Flash-Next-core-vl}
 
 ./train_qwen38_flash_next_sft.sh <RECIPE> <MODE> [HOSTFILE] [NODES]

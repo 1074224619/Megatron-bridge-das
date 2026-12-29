@@ -32,14 +32,15 @@ index e70f701..d3a2e32 100644
      config.virtual_pipeline_model_parallel_size = virtual_pipeline_model_parallel_size
      set_deepseek_v4_pipeline_model_parallel_layout(config)
 diff --git a/src/megatron/bridge/recipes/deepseek/__init__.py b/src/megatron/bridge/recipes/deepseek/__init__.py
-index d51eccc..0c64ce2 100644
+index d51eccc..d770c7f 100644
 --- a/src/megatron/bridge/recipes/deepseek/__init__.py
 +++ b/src/megatron/bridge/recipes/deepseek/__init__.py
-@@ -55,6 +55,23 @@ from .gb300.deepseek_v4 import (
+@@ -55,6 +55,24 @@ from .gb300.deepseek_v4 import (
      deepseek_v4_pro_pretrain_32gpu_gb300_bf16_config,
      deepseek_v4_pro_pretrain_32gpu_gb300_fp8mx_config,
  )
 +from .bw1000.deepseek_v4 import (
++    deepseek_v4_flash_peft_64gpu_bw1000_bf16_config,
 +    deepseek_v4_flash_pretrain_512gpu_bw1000_bf16_config,
 +    deepseek_v4_flash_sft_512gpu_bw1000_bf16_config,
 +)
@@ -59,10 +60,11 @@ index d51eccc..0c64ce2 100644
  
  
  __all__ = [
-@@ -65,6 +82,17 @@ __all__ = [
+@@ -65,6 +83,18 @@ __all__ = [
      # DeepSeek V4
      "deepseek_v4_flash_peft_openmath_thinking_packed_config",
      "deepseek_v4_flash_peft_openmath_thinking_packed_gb200_config",
++    "deepseek_v4_flash_peft_64gpu_bw1000_bf16_config",
 +    "deepseek_v4_flash_pretrain_512gpu_bw1000_bf16_config",
 +    "deepseek_v4_flash_sft_512gpu_bw1000_bf16_config",
 +    "deepseek_v4_flash_pretrain_16gpu_bw1101_bf16_test_config",
@@ -79,10 +81,10 @@ index d51eccc..0c64ce2 100644
      "deepseek_v4_flash_pretrain_muon_config",
 diff --git a/src/megatron/bridge/recipes/deepseek/bw1000/__init__.py b/src/megatron/bridge/recipes/deepseek/bw1000/__init__.py
 new file mode 100644
-index 0000000..1b182b4
+index 0000000..e5c4b14
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/deepseek/bw1000/__init__.py
-@@ -0,0 +1,21 @@
+@@ -0,0 +1,22 @@
 +# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
 +# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 +#
@@ -101,15 +103,16 @@ index 0000000..1b182b4
 +
 +
 +__all__ = [
++    "deepseek_v4_flash_peft_64gpu_bw1000_bf16_config",
 +    "deepseek_v4_flash_pretrain_512gpu_bw1000_bf16_config",
 +    "deepseek_v4_flash_sft_512gpu_bw1000_bf16_config",
 +]
 diff --git a/src/megatron/bridge/recipes/deepseek/bw1000/deepseek_v4.py b/src/megatron/bridge/recipes/deepseek/bw1000/deepseek_v4.py
 new file mode 100644
-index 0000000..bcb9f45
+index 0000000..362b526
 --- /dev/null
 +++ b/src/megatron/bridge/recipes/deepseek/bw1000/deepseek_v4.py
-@@ -0,0 +1,240 @@
+@@ -0,0 +1,339 @@
 +# Copyright (c) 2026, NVIDIA CORPORATION.  All rights reserved.
 +# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 +# Modified by Hygon Information Technology Co., Ltd., 2026.
@@ -125,7 +128,7 @@ index 0000000..bcb9f45
 +# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 +# See the License for the specific language governing permissions and
 +# limitations under the License.
-+"""BW1000 recipe for DeepSeek-V4-Flash pretraining and SFT."""
++"""BW1000 recipe for DeepSeek-V4-Flash pretraining, SFT, and PEFT."""
 +
 +from __future__ import annotations
 +
@@ -135,6 +138,7 @@ index 0000000..bcb9f45
 +    set_deepseek_v4_pipeline_model_parallel_layout,
 +)
 +from megatron.bridge.recipes.deepseek import (
++    deepseek_v4_flash_peft_openmath_thinking_packed_gb200_config,
 +    deepseek_v4_flash_pretrain_64gpu_gb200_bf16_config,
 +    deepseek_v4_flash_sft_openmath_thinking_packed_gb200_config,
 +)
@@ -346,7 +350,105 @@ index 0000000..bcb9f45
 +    return cfg
 +
 +
++def deepseek_v4_flash_peft_64gpu_bw1000_bf16_config() -> ConfigContainer:
++    """DeepSeek-V4-Flash full-layer packed OpenMath LoRA on 64 BW1000 GPUs."""
++    cfg = deepseek_v4_flash_peft_openmath_thinking_packed_gb200_config()
++
++    # =========================== checkpoint config ===========================
++    cfg.checkpoint.load_optim = False
++    cfg.checkpoint.load_rng = False
++    cfg.checkpoint.save_optim = False
++    cfg.checkpoint.save_rng = False
++    # =========================== checkpoint config ===========================
++
++    # =========================== logger config ===========================
++    cfg.logger.log_interval = 1
++    cfg.logger.log_throughput = True
++    cfg.logger.logging_level = 40
++    # =========================== logger config ===========================
++
++    # =========================== model config ===========================
++    cfg.model.cross_entropy_fusion_impl = "te"
++    cfg.model.cross_entropy_loss_fusion = True
++    cfg.model.cuda_graph_impl = "none"
++    cfg.model.cuda_graph_modules = []
++    cfg.model.cuda_graph_warmup_steps = 3
++    cfg.model.fine_grained_activation_offloading = False
++    cfg.model.moe_flex_dispatcher_backend = "deepep"
++    cfg.model.moe_flex_dispatcher_num_sms = 42
++    if torch.version.hip is not None:
++        cfg.model.moe_megakernel_backend = None
++    else:
++        cfg.model.mhc_fused_backend = "cutile"
++    cfg.model.moe_pad_experts_for_cuda_graph_inference = False
++    cfg.model.moe_permute_fusion = True
++    cfg.model.moe_router_fusion = True
++    cfg.model.moe_shared_expert_overlap = True
++    cfg.model.moe_token_dispatcher_type = "flex"
++    cfg.model.offload_modules = None
++    cfg.model.recompute_granularity = "selective"
++    cfg.model.recompute_method = None
++    cfg.model.recompute_modules = ["layernorm", "mhc", "mla_up_proj", "moe_act"]
++    cfg.model.recompute_num_layers = None
++    cfg.model.use_te_rng_tracker = True
++    # =========================== model config ===========================
++
++    # =========================== optimizer config ===========================
++    cfg.optimizer.exp_avg_dtype = torch.bfloat16
++    cfg.optimizer.exp_avg_sq_dtype = torch.bfloat16
++    cfg.optimizer.main_grads_dtype = torch.float32
++    cfg.optimizer.main_params_dtype = torch.float32
++    cfg.optimizer.optimizer_cuda_graph = True
++    cfg.optimizer.use_precision_aware_optimizer = True
++    # =========================== optimizer config ===========================
++
++    # =========================== parallel config ===========================
++    cfg.model.tensor_model_parallel_size = 1
++    cfg.model.pipeline_model_parallel_size = 4
++    cfg.model.expert_model_parallel_size = 8
++    cfg.model.expert_tensor_parallel_size = 1
++    cfg.model.context_parallel_size = 2
++    set_deepseek_v4_pipeline_model_parallel_layout(
++        cfg.model,
++        logical_layers_per_stage=[11, 11, 11, 10],
++    )
++    # =========================== parallel config ===========================
++
++    # =========================== precision config ===========================
++    cfg.mixed_precision = bf16_mixed()
++    cfg.mixed_precision.grad_reduce_in_fp32 = False
++    # =========================== precision config ===========================
++
++    # =========================== train config ===========================
++    cfg.comm_overlap.overlap_grad_reduce = True
++    cfg.comm_overlap.overlap_param_gather = False
++    cfg.ddp.average_in_collective = False
++    cfg.ddp.check_for_large_grads = False
++    cfg.ddp.check_for_nan_in_grad = False
++    cfg.ddp.grad_reduce_in_fp32 = False
++    cfg.ddp.overlap_grad_reduce = True
++    cfg.ddp.overlap_param_gather = False
++    cfg.ddp.use_distributed_optimizer = True
++    cfg.rerun_state_machine.check_for_nan_in_loss = False
++    cfg.rng.te_rng_tracker = True
++    cfg.tokenizer.use_tokenizer_vocab_size = False
++    cfg.train.global_batch_size = 128
++    cfg.train.manual_gc = True
++    cfg.train.manual_gc_interval = 500
++    cfg.train.micro_batch_size = 1
++    # =========================== train config ===========================
++
++    cfg.env_vars.pop("NVTE_CPU_OFFLOAD_V1", None)
++    cfg.env_vars.pop("TORCH_NCCL_AVOID_RECORD_STREAMS", None)
++    cfg.env_vars = {
++        **cfg.env_vars,
++        "NVTE_USE_HIPBLASLT_GROUPEDGEMM": 1,
++    }
++    return cfg
++
++
 +__all__ = [
++    "deepseek_v4_flash_peft_64gpu_bw1000_bf16_config",
 +    "deepseek_v4_flash_pretrain_512gpu_bw1000_bf16_config",
 +    "deepseek_v4_flash_sft_512gpu_bw1000_bf16_config",
 +]

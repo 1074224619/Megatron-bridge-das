@@ -1,10 +1,11 @@
 # Qwen4-35B-A3B
 
 ## Supported
-| Hardware | Recipe | Precision and optimizer |
-|----------|--------|-------------------------|
-| BW1101, 16 GPUs | `qwen4_35b_a3b_sft_16gpu_bw1101_bf16_config` | BF16 Adam |
-| BW1300, 16 GPUs | `qwen4_35b_a3b_sft_16gpu_bw1300_bf16_config` | BF16 Adam |
+| Task | Hardware | Recipe | Precision |
+|:----:|----------|--------|-----------|
+| SFT | BW1000, 64 GPUs | `qwen4_35b_a3b_sft_64gpu_bw1000_bf16_config` | BF16 Adam |
+| SFT | BW1101, 16 GPUs | `qwen4_35b_a3b_sft_16gpu_bw1101_bf16_config` | BF16 Adam |
+| SFT | BW1300, 16 GPUs | `qwen4_35b_a3b_sft_16gpu_bw1300_bf16_config` | BF16 Adam |
 
 
 ## 1、环境准备
