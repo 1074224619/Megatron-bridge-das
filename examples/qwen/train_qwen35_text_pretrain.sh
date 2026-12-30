@@ -31,7 +31,7 @@ SUPPORTED_RECIPES=(
     qwen35_text_2b_pretrain_8gpu_bw1000_bf16_config
     qwen35_text_4b_pretrain_8gpu_bw1000_bf16_config
     qwen35_text_9b_pretrain_8gpu_bw1000_bf16_config
-    qwen35_text_27b_pretrain_8gpu_bw1000_bf16_config
+    qwen35_text_27b_pretrain_32gpu_bw1000_bf16_config
     qwen35_text_35b_a3b_pretrain_32gpu_bw1000_bf16_config
     qwen35_text_122b_a10b_pretrain_128gpu_bw1000_bf16_config
     qwen35_text_397b_a17b_pretrain_384gpu_bw1000_bf16_config
@@ -102,7 +102,7 @@ case "${RECIPE}" in
     qwen35_text_2b_pretrain_8gpu_bw1000_bf16_config) SEQ_LENGTH=4096; GLOBAL_BATCH_SIZE=64; TRAIN_ITERS=10; TP_DEFAULT=1; CONTEXT_PARALLEL=1; PP_DEFAULT=1; EP_DEFAULT=1 ;;
     qwen35_text_4b_pretrain_8gpu_bw1000_bf16_config) SEQ_LENGTH=4096; GLOBAL_BATCH_SIZE=64; TRAIN_ITERS=10; TP_DEFAULT=2; CONTEXT_PARALLEL=1; PP_DEFAULT=1; EP_DEFAULT=1 ;;
     qwen35_text_9b_pretrain_8gpu_bw1000_bf16_config) SEQ_LENGTH=4096; GLOBAL_BATCH_SIZE=64; TRAIN_ITERS=10; TP_DEFAULT=2; CONTEXT_PARALLEL=1; PP_DEFAULT=1; EP_DEFAULT=1 ;;
-    qwen35_text_27b_pretrain_8gpu_bw1000_bf16_config) SEQ_LENGTH=8192; GLOBAL_BATCH_SIZE=128; TRAIN_ITERS=10; TP_DEFAULT=4; CONTEXT_PARALLEL=1; PP_DEFAULT=4; EP_DEFAULT=1 ;;
+    qwen35_text_27b_pretrain_32gpu_bw1000_bf16_config) SEQ_LENGTH=8192; GLOBAL_BATCH_SIZE=128; TRAIN_ITERS=10; TP_DEFAULT=4; CONTEXT_PARALLEL=1; PP_DEFAULT=4; EP_DEFAULT=1 ;;
     qwen35_text_35b_a3b_pretrain_32gpu_bw1000_bf16_config) SEQ_LENGTH=4096; GLOBAL_BATCH_SIZE=64; TRAIN_ITERS=10; TP_DEFAULT=1; CONTEXT_PARALLEL=1; PP_DEFAULT=4; EP_DEFAULT=8 ;;
     qwen35_text_122b_a10b_pretrain_128gpu_bw1000_bf16_config) SEQ_LENGTH=6144; GLOBAL_BATCH_SIZE=320; TRAIN_ITERS=6; TP_DEFAULT=4; CONTEXT_PARALLEL=1; PP_DEFAULT=4; EP_DEFAULT=16 ;;
     qwen35_text_397b_a17b_pretrain_384gpu_bw1000_bf16_config) SEQ_LENGTH=4096; GLOBAL_BATCH_SIZE=512; TRAIN_ITERS=6; TP_DEFAULT=4; CONTEXT_PARALLEL=1; PP_DEFAULT=6; EP_DEFAULT=32 ;;

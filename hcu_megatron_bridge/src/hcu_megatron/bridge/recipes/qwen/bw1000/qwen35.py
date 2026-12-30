@@ -254,8 +254,8 @@ def qwen35_text_9b_pretrain_8gpu_bw1000_bf16_config() -> ConfigContainer:
     return _qwen35_text_pretrain_config(_QWEN35_TEXT_SPECS["9b"])
 
 
-def qwen35_text_27b_pretrain_8gpu_bw1000_bf16_config() -> ConfigContainer:
-    """Qwen3.5-27B text-only pretraining, 8 BW1000 GPUs (TP4/PP2)."""
+def qwen35_text_27b_pretrain_32gpu_bw1000_bf16_config() -> ConfigContainer:
+    """Qwen3.5-27B text-only pretraining, 32 BW1000 GPUs (TP4/PP2)."""
     return _qwen35_text_pretrain_config(_QWEN35_TEXT_SPECS["27b"])
 
 
