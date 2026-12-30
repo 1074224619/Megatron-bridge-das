@@ -18,7 +18,7 @@ BW1100 为 144G 显存卡；`节点数` 是 recipe 名字里标称的部署规�
 | 4B | BW1100 | `qwen35_text_4b_pretrain_8gpu_bw1100_bf16_config` | 1 | 8 | 1/1/1 |
 | 9B | BW1000 | `qwen35_text_9b_pretrain_8gpu_bw1000_bf16_config` | 1 | 8 | 2/1/1 |
 | 9B | BW1100 | `qwen35_text_9b_pretrain_8gpu_bw1100_bf16_config` | 1 | 8 | 1/1/1 |
-| 27B | BW1000 | `qwen35_text_27b_pretrain_8gpu_bw1000_bf16_config` | 4 | 32 | 4/4/1 |
+| 27B | BW1000 | `qwen35_text_27b_pretrain_32gpu_bw1000_bf16_config` | 4 | 32 | 4/4/1 |
 | 27B | BW1100 | `qwen35_text_27b_pretrain_8gpu_bw1100_bf16_config` | 1 | 8 | 2/2/1 |
 | 35B-A3B (MoE) | BW1000 | `qwen35_text_35b_a3b_pretrain_32gpu_bw1000_bf16_config` | 4 | 32 | 1/4/8 |
 | 35B-A3B (MoE) | BW1100 | `qwen35_text_35b_a3b_pretrain_16gpu_bw1100_bf16_config` | 2 | 16 | 1/1/8 |
